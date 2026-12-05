@@ -71,6 +71,7 @@ a.admin-stat:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 .admin-alert { margin-bottom: 16px; padding: 12px 16px; border: 1px solid #f0deb8; border-radius: 8px; background: #fff9ed; color: #7f5b21; font-size: 13px; line-height: 1.55; }
 .admin-error { margin: 12px 0; padding: 12px; border-radius: 8px; background: #fce9e7; color: #a33131; font-size: 13px; }
 .admin-success { margin: 12px 0; padding: 12px; border-radius: 8px; background: #e8f6ef; color: #14734f; font-size: 13px; }
+.admin-loss { color: #a33131; }
 .admin-empty { padding: 40px 16px; color: var(--muted); font-size: 14px; text-align: center; }
 .admin-inline-note { color: var(--muted); font-size: 12px; line-height: 1.5; }
 .admin-inline-note.with-icon { display: flex; align-items: center; gap: 8px; margin-top: 20px; }

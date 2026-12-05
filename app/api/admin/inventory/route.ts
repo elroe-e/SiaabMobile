@@ -25,6 +25,7 @@ const variantSchema = z.object({
   colorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#777777'),
   price: z.number().positive(),
   oldPrice: z.preprocess((value) => value === '' || value === null ? undefined : value, z.number().positive().optional()),
+  costPrice: z.number().nonnegative().optional(),
   stockCount: z.number().int().min(0),
   lowStockThreshold: z.number().int().min(0).default(2),
 })
@@ -54,17 +55,22 @@ export async function GET(request: Request) {
     const { db, profile } = await requireAdmin()
     const url = new URL(request.url)
     const type = url.searchParams.get('type') ?? 'all'
-    const [models, variants, used, ownerUnits] = await Promise.all([
+    const owner = profile.role === 'owner'
+    const [models, variants, used, ownerUnits, variantCosts] = await Promise.all([
       db.from('phone_models').select('id,brand_id,name,slug,status,expected_date,expected_price_range,tagline,specs,spec_meta,specs_reviewed,created_at,brands(name)').order('updated_at', { ascending: false }),
-      type === 'used' ? Promise.resolve({ data: [], error: null }) : db.from('variants').select('*,phone_models(name,slug,specs_reviewed,brands(name))').is('hidden_at', null).order('created_at', { ascending: false }),
+      type === 'used' ? Promise.resolve({ data: [], error: null }) : db.from('variants').select('id,model_id,ram_gb,storage_gb,color_name,color_hex,price,old_price,stock_count,low_stock_threshold,is_published,created_at,phone_models(name,slug,specs_reviewed,brands(name))').is('hidden_at', null).order('created_at', { ascending: false }),
       type === 'new' ? Promise.resolve({ data: [], error: null }) : db.from('used_units').select('id,model_id,ram_gb,storage_gb,color_name,grade,battery_health_pct,accessories,warranty_months,price,status,is_published,reserved_until,sold_at,created_at,phone_models(name,slug,specs_reviewed,brands(name))').is('hidden_at', null).order('created_at', { ascending: false }),
-      type === 'new' || profile.role !== 'owner' ? Promise.resolve({ data: [], error: null }) : db.from('admin_used_units').select('id,cost_price,imei,notes_internal'),
+      type === 'new' || !owner ? Promise.resolve({ data: [], error: null }) : db.from('admin_used_units').select('id,cost_price,imei,notes_internal'),
+      type === 'used' || !owner ? Promise.resolve({ data: [], error: null }) : db.from('admin_variant_costs').select('id,cost_price'),
     ])
-    const error = models.error ?? variants.error ?? used.error ?? ownerUnits.error
+    const error = models.error ?? variants.error ?? used.error ?? ownerUnits.error ?? variantCosts.error
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     const privateFields = new Map((ownerUnits.data ?? []).map((unit) => [unit.id, unit]))
     const usedRows = (used.data ?? []).map((unit) => ({ ...unit, ...(privateFields.get(unit.id) ?? {}) }))
-    return NextResponse.json({ models: models.data ?? [], variants: variants.data ?? [], used: usedRows }, { headers: { 'cache-control': 'no-store' } })
+    // Sellers never receive the bought-for price; the owner gets it from a view that hides it from everyone else.
+    const costs = new Map((variantCosts.data ?? []).map((row) => [row.id, row.cost_price]))
+    const variantRows = (variants.data ?? []).map((row) => owner ? { ...row, cost_price: costs.get(row.id) ?? null } : row)
+    return NextResponse.json({ models: models.data ?? [], variants: variantRows, used: usedRows }, { headers: { 'cache-control': 'no-store' } })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not load inventory.'
     return NextResponse.json({ error: message }, { status: message.includes('Authentication') || message.includes('permission') ? 403 : 500 })
@@ -85,6 +91,9 @@ export async function POST(request: Request) {
     if (input.kind === 'used' && profile.role !== 'owner' && (input.unit?.costPrice !== undefined || input.unit?.imei || input.unit?.notesInternal)) {
       return NextResponse.json({ error: 'Only the owner can set cost price, IMEI or internal notes.' }, { status: 403 })
     }
+    if (input.kind === 'new' && profile.role !== 'owner' && input.variant?.costPrice !== undefined) {
+      return NextResponse.json({ error: 'Only the owner can set the bought-for price.' }, { status: 403 })
+    }
     // "xiaomi" and "Xiaomi" are the same brand: reuse the saved spelling instead of failing on a second brand with the same address.
     const { data: knownBrand, error: brandError } = await db.from('brands').select('name').ilike('name', input.brand.replace(/[\\%_]/g, '\\$&')).limit(1).maybeSingle()
     if (brandError) return NextResponse.json({ error: brandError.message }, { status: 500 })
@@ -92,6 +101,7 @@ export async function POST(request: Request) {
     const variantRows = (modelId: string, names: string[], published: boolean) => names.map((name) => ({
       model_id: modelId, ram_gb: input.variant!.ramGb, storage_gb: input.variant!.storageGb, color_name: name, color_hex: colorHex(name),
       price: input.variant!.price, old_price: input.variant!.oldPrice ?? null, stock_count: input.variant!.stockCount,
+      ...(input.variant!.costPrice !== undefined ? { cost_price: input.variant!.costPrice } : {}),
       low_stock_threshold: input.variant!.lowStockThreshold, is_published: published,
     }))
 
@@ -147,7 +157,7 @@ export async function POST(request: Request) {
 }
 
 const updateSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('variant'), id: z.string().uuid(), ramGb: z.number().int().min(1).max(24).optional(), storageGb: z.number().int().min(1).max(2048).optional(), colorName: z.string().trim().min(1).max(50).optional(), confirmSpecs: z.boolean().optional(), stockCount: z.number().int().min(0).optional(), price: z.number().positive().optional(), lowStockThreshold: z.number().int().min(0).optional(), isPublished: z.boolean().optional() }).strict(),
+  z.object({ type: z.literal('variant'), id: z.string().uuid(), ramGb: z.number().int().min(1).max(24).optional(), storageGb: z.number().int().min(1).max(2048).optional(), colorName: z.string().trim().min(1).max(50).optional(), confirmSpecs: z.boolean().optional(), stockCount: z.number().int().min(0).optional(), price: z.number().positive().optional(), lowStockThreshold: z.number().int().min(0).optional(), isPublished: z.boolean().optional(), costPrice: z.number().nonnegative().nullable().optional() }).strict(),
   z.object({ type: z.literal('unit'), id: z.string().uuid(), ramGb: z.number().int().min(1).max(24).optional(), storageGb: z.number().int().min(1).max(2048).optional(), colorName: z.string().trim().min(1).max(50).optional(), grade: z.enum(['A', 'B', 'C']).optional(), batteryHealthPct: z.number().int().min(1).max(100).nullable().optional(), confirmSpecs: z.boolean().optional(), price: z.number().positive().optional(), isPublished: z.boolean().optional(), accessories: z.string().max(200).optional(), warrantyMonths: z.number().int().min(0).max(120).optional(), costPrice: z.number().nonnegative().nullable().optional(), imei: z.string().regex(/^\d{14,16}$/).nullable().optional(), notesInternal: z.string().max(2000).optional() }).strict(),
   z.object({ type: z.literal('model'), id: z.string().uuid(), name: z.string().trim().min(1).max(120).optional(), tagline: z.string().max(240).optional(), expectedDate: z.string().max(80).optional(), expectedPriceRange: z.string().max(80).optional(), specs: z.record(z.string(), z.unknown()).optional(), specMeta: z.record(z.string(), z.unknown()).optional(), specsReviewed: z.boolean().optional() }).strict(),
 ])
@@ -173,9 +183,12 @@ export async function PATCH(request: Request) {
     if (input.type === 'unit' && profile.role !== 'owner' && (input.costPrice !== undefined || input.imei !== undefined || input.notesInternal !== undefined)) {
       return NextResponse.json({ error: 'Only the owner can change private used-phone fields.' }, { status: 403 })
     }
+    if (input.type === 'variant' && profile.role !== 'owner' && input.costPrice !== undefined) {
+      return NextResponse.json({ error: 'Only the owner can change the bought-for price.' }, { status: 403 })
+    }
     let error: { message: string } | null
     if (input.type === 'variant') {
-      const values = { ...(input.stockCount !== undefined ? { stock_count: input.stockCount } : {}), ...(input.price !== undefined ? { price: input.price } : {}), ...(input.lowStockThreshold !== undefined ? { low_stock_threshold: input.lowStockThreshold } : {}), ...(input.isPublished !== undefined ? { is_published: input.isPublished } : {}), ...(input.colorName !== undefined ? { color_name: input.colorName, color_hex: colorHex(input.colorName) } : {}), ...(input.ramGb !== undefined ? { ram_gb: input.ramGb } : {}), ...(input.storageGb !== undefined ? { storage_gb: input.storageGb } : {}) }
+      const values = { ...(input.stockCount !== undefined ? { stock_count: input.stockCount } : {}), ...(input.price !== undefined ? { price: input.price } : {}), ...(input.lowStockThreshold !== undefined ? { low_stock_threshold: input.lowStockThreshold } : {}), ...(input.isPublished !== undefined ? { is_published: input.isPublished } : {}), ...(input.colorName !== undefined ? { color_name: input.colorName, color_hex: colorHex(input.colorName) } : {}), ...(input.ramGb !== undefined ? { ram_gb: input.ramGb } : {}), ...(input.storageGb !== undefined ? { storage_gb: input.storageGb } : {}), ...(input.costPrice !== undefined ? { cost_price: input.costPrice } : {}) }
       if (!Object.keys(values).length && !input.confirmSpecs) return NextResponse.json({ error: 'No changes provided.' }, { status: 400 })
       if (input.confirmSpecs) {
         const confirmed = await confirmModelSpecs(db, 'variants', input.id)
@@ -217,6 +230,11 @@ export async function PATCH(request: Request) {
       if (error?.message.includes('duplicate')) error = { message: 'Another phone already has that name.' }
     }
     if (error) return NextResponse.json({ error: error.message }, { status: 400 })
+    // A cost entered after the phone was already sold fills in those sales; sales that already have a cost keep it.
+    if (input.type !== 'model' && input.costPrice != null) {
+      const { error: fillError } = await db.from('sales').update({ unit_cost: input.costPrice }).eq(input.type === 'variant' ? 'variant_id' : 'unit_id', input.id).is('unit_cost', null)
+      if (fillError) return NextResponse.json({ error: `The phone was saved, but its earlier sales could not take the cost: ${fillError.message}` }, { status: 500 })
+    }
     return NextResponse.json({ ok: true })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not update inventory.'

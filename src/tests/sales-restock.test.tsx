@@ -53,3 +53,22 @@ describe('restock from sale history', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a whole number from 1 to 1000.')
   })
 })
+
+describe('profit on the sales page', () => {
+  it('shows the owner bought-for price, profit per sale and profit totals', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('inventory')
+      ? { variants: [], used: [] }
+      : { sales: [{ ...sales[0], quantity: 2, sale_price: 50000, unit_cost: 40000 }, { ...sales[1], undone_at: null, unit_cost: null }], role: 'owner' }))))
+    render(<SalesManager role="owner" />)
+    expect(await screen.findByRole('columnheader', { name: 'Profit' })).toBeInTheDocument()
+    expect(screen.getAllByText('ETB 20,000').length).toBeGreaterThanOrEqual(3)
+    expect(screen.getAllByText('1 sale without a bought-for price not counted')).toHaveLength(2)
+  })
+
+  it('shows sellers no cost or profit', async () => {
+    render(<SalesManager role="staff" />)
+    await screen.findAllByTitle('Restock: add the same phone again')
+    expect(screen.queryByRole('columnheader', { name: 'Profit' })).toBeNull()
+    expect(screen.queryByText(/Profit ·/)).toBeNull()
+  })
+})

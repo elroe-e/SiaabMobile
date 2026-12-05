@@ -33,6 +33,7 @@ export function CreateInventoryModal({ role, onClose, onCreate, onFinished }: {
   const [batteryMah, setBatteryMah] = useState('')
   const [price, setPrice] = useState('')
   const [stockCount, setStockCount] = useState('1')
+  const [costPrice, setCostPrice] = useState('')
   const [expectedDate, setExpectedDate] = useState('')
   const [expectedPriceRange, setExpectedPriceRange] = useState('')
   const [used, setUsed] = useState({ grade: 'A', batteryHealthPct: '90', accessories: 'Phone only', warrantyMonths: '0', costPrice: '', imei: '', notesInternal: '' })
@@ -134,7 +135,7 @@ export function CreateInventoryModal({ role, onClose, onCreate, onFinished }: {
       status: kind === 'upcoming' ? 'upcoming' : 'available',
       ...(kind === 'upcoming' ? { expectedDate, expectedPriceRange } : {}),
       specs: finalSpecs, specMeta: lockEntered(editedMeta(specs, typed.specs, specMeta)), specsReviewed: reviewed, isPublished: reviewed && publish,
-      ...(kind === 'new' ? { variant: { ramGb: Number(ramGb), storageGb: Number(storageGb), colorName: colors.trim(), price: Number(price), stockCount: Number(stockCount), lowStockThreshold: 2 } } : {}),
+      ...(kind === 'new' ? { variant: { ramGb: Number(ramGb), storageGb: Number(storageGb), colorName: colors.trim(), price: Number(price), stockCount: Number(stockCount), lowStockThreshold: 2, ...(role === 'owner' && costPrice ? { costPrice: Number(costPrice) } : {}) } } : {}),
       ...(kind === 'used' ? { unit: { ramGb: Number(ramGb), storageGb: Number(storageGb), colorName: colors.trim(), grade: used.grade, batteryHealthPct: Number(used.batteryHealthPct), accessories: used.accessories, warrantyMonths: Number(used.warrantyMonths), price: Number(price), ...(used.costPrice ? { costPrice: Number(used.costPrice) } : {}), ...(used.imei ? { imei: used.imei } : {}), notesInternal: used.notesInternal } } : {}),
     }
     let created: CreateResult
@@ -184,6 +185,7 @@ export function CreateInventoryModal({ role, onClose, onCreate, onFinished }: {
             <label className="admin-label">Storage (GB)<input type="number" min="1" max="2048" required value={storageGb} onChange={(event) => setStorageGb(event.target.value)} /><small className="admin-inline-note">For 1 TB, enter 1024.</small></label>
             <label className="admin-label">Price (ETB)<input type="number" min="1" step="0.01" required value={price} onChange={(event) => setPrice(event.target.value)} /></label>
             {kind === 'new' && <label className="admin-label">Quantity in stock<input type="number" min="0" required value={stockCount} onChange={(event) => setStockCount(event.target.value)} /></label>}
+            {kind === 'new' && role === 'owner' && <label className="admin-label">Bought for (ETB, each)<input type="number" min="0" step="0.01" value={costPrice} onChange={(event) => setCostPrice(event.target.value)} /><small className="admin-inline-note">Only you see this. Sales use it to work out profit.</small></label>}
           </>}
           {kind === 'upcoming' && <>
             <label className="admin-label">Expected date<input required value={expectedDate} onChange={(event) => setExpectedDate(event.target.value)} placeholder="Expected Q4 2026" /></label>
@@ -196,7 +198,7 @@ export function CreateInventoryModal({ role, onClose, onCreate, onFinished }: {
             <label className="admin-label">Accessories<input value={used.accessories} onChange={(event) => setUsed({ ...used, accessories: event.target.value })} /></label>
             <label className="admin-label">Warranty (months)<input type="number" min="0" max="120" value={used.warrantyMonths} onChange={(event) => setUsed({ ...used, warrantyMonths: event.target.value })} /></label>
             {role === 'owner' && <>
-              <label className="admin-label">Cost price<input type="number" min="0" step="0.01" value={used.costPrice} onChange={(event) => setUsed({ ...used, costPrice: event.target.value })} /></label>
+              <label className="admin-label">Bought for (ETB)<input type="number" min="0" step="0.01" value={used.costPrice} onChange={(event) => setUsed({ ...used, costPrice: event.target.value })} /></label>
               <label className="admin-label">IMEI<input inputMode="numeric" pattern="[0-9]{14,16}" value={used.imei} onChange={(event) => setUsed({ ...used, imei: event.target.value })} /></label>
               <label className="admin-label full">Internal notes<input value={used.notesInternal} onChange={(event) => setUsed({ ...used, notesInternal: event.target.value })} /></label>
             </>}

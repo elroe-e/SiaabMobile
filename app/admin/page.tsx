@@ -4,6 +4,7 @@ import { AdminShell } from './admin-shell'
 import { SalesTrend } from './sales-trend'
 import { BackupLink, BackupStatus } from './backup-status'
 import { requireAdminPage } from '../../src/lib/auth/session'
+import { profitTotals, saleRevenue } from '../../src/lib/profit'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,14 +19,22 @@ export default async function AdminDashboard() {
     db.from('variants').select('id', { count: 'exact', head: true }).is('hidden_at', null),
     db.from('used_units').select('id', { count: 'exact', head: true }).is('hidden_at', null),
     db.from('leads').select('id', { count: 'exact', head: true }).eq('status', 'new'),
-    db.from('sales').select('sale_price,sold_at,kind,undone_at').is('undone_at', null).gte('sold_at', new Date(Date.now() - 7 * 86400000).toISOString()).order('sold_at', { ascending: true }),
+    db.from('sales').select('id,sale_price,quantity,sold_at,kind,undone_at').is('undone_at', null).gte('sold_at', new Date(Date.now() - 7 * 86400000).toISOString()).order('sold_at', { ascending: true }),
     db.from('variants').select('id,stock_count,low_stock_threshold,model_id,phone_models(name,brands(name))').is('hidden_at', null).lte('stock_count', 2).limit(8),
     db.from('leads').select('id,type,name,contact,status,created_at').order('created_at', { ascending: false }).limit(5),
   ])
   const error = models.error ?? variants.error ?? units.error ?? leads.error ?? sales.error ?? lowStock.error ?? latestLeads.error
   if (error) throw new Error(`Could not load the admin dashboard: ${error.message}`)
 
-  const weekRevenue = (sales.data ?? []).reduce((total, sale) => total + Number(sale.sale_price), 0)
+  const saleRows = (sales.data ?? []) as { id: string; sale_price: number; quantity: number; sold_at: string }[]
+  const weekRevenue = saleRows.reduce((total, sale) => total + saleRevenue(sale), 0)
+  // Profit is the owner's alone: the cost view returns nothing to sellers, and the card is not drawn for them.
+  const owner = profile.role === 'owner'
+  const saleIds = saleRows.map((sale) => sale.id)
+  const costs = owner && saleIds.length ? await db.from('admin_sale_costs').select('id,unit_cost').in('id', saleIds) : { data: [], error: null }
+  if (costs.error) throw new Error(`Could not load the admin dashboard: ${costs.error.message}`)
+  const costMap = new Map((costs.data ?? []).map((row) => [row.id, row.unit_cost]))
+  const weekProfit = profitTotals(saleRows.map((sale) => ({ ...sale, unit_cost: costMap.get(sale.id) ?? null })))
   const trend = Array.from({ length: 7 }, (_, index) => {
     const day = new Date()
     day.setHours(0, 0, 0, 0)
@@ -33,7 +42,7 @@ export default async function AdminDashboard() {
     const key = day.toISOString().slice(0, 10)
     return {
       day: day.toLocaleDateString('en', { weekday: 'short' }),
-      amount: (sales.data ?? []).filter((sale) => sale.sold_at.slice(0, 10) === key).reduce((total, sale) => total + Number(sale.sale_price), 0),
+      amount: saleRows.filter((sale) => sale.sold_at.slice(0, 10) === key).reduce((total, sale) => total + saleRevenue(sale), 0),
     }
   })
 
@@ -47,6 +56,7 @@ export default async function AdminDashboard() {
       <Link className="admin-stat" href="/admin/inventory"><div className="admin-stat-head">Stock items</div><strong className="admin-stat-value">{(variants.count ?? 0) + (units.count ?? 0)}</strong><span className="admin-stat-note">New variants and used phones</span></Link>
       <Link className="admin-stat" href="/admin/leads"><div className="admin-stat-head">New requests</div><strong className="admin-stat-value">{leads.count ?? 0}</strong><span className="admin-stat-note">Waiting for a response</span></Link>
       <Link className="admin-stat" href="/admin/sales"><div className="admin-stat-head">Sales · 7 days</div><strong className="admin-stat-value">{money(weekRevenue)}</strong><span className="admin-stat-note">{sales.data?.length ?? 0} recorded transactions</span></Link>
+      {owner && <Link className="admin-stat" href="/admin/sales"><div className="admin-stat-head">Profit · 7 days</div><strong className="admin-stat-value">{money(weekProfit.profit)}</strong><span className="admin-stat-note">{weekProfit.missing ? `${weekProfit.missing} sale${weekProfit.missing === 1 ? '' : 's'} without a bought-for price not counted` : 'Only you see this'}</span></Link>}
     </section>
     <section className="admin-dashboard-grid">
       <article className="admin-card">

@@ -15,15 +15,15 @@ export async function GET() {
     const { db, profile } = await requireAdmin()
     const { data, error } = await db.from('sales').select('id,kind,variant_id,unit_id,quantity,sale_price,sold_at,sold_by,buyer_note,undone_at,variants(model_id,phone_models(name,brands(name))),used_units(model_id,price,phone_models(name,brands(name)))').order('sold_at', { ascending: false }).limit(500)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-    const costs = profile.role === 'owner'
-      ? await db.from('admin_used_units').select('id,cost_price').not('cost_price', 'is', null)
+    // The cost saved with each sale is the owner's alone; the view returns nothing to sellers.
+    const owner = profile.role === 'owner'
+    const ids = (data ?? []).map((sale) => sale.id)
+    const costs = owner && ids.length
+      ? await db.from('admin_sale_costs').select('id,unit_cost').in('id', ids)
       : { data: [], error: null }
     if (costs.error) return NextResponse.json({ error: costs.error.message }, { status: 500 })
-    const costMap = new Map((costs.data ?? []).map((unit) => [unit.id, unit.cost_price]))
-    const sales = (data ?? []).map((sale) => ({
-      ...sale,
-      ...(profile.role === 'owner' && sale.unit_id ? { cost_price: costMap.get(sale.unit_id) ?? null } : {}),
-    }))
+    const costMap = new Map((costs.data ?? []).map((row) => [row.id, row.unit_cost]))
+    const sales = (data ?? []).map((sale) => owner ? { ...sale, unit_cost: costMap.get(sale.id) ?? null } : sale)
     return NextResponse.json({ sales, role: profile.role }, { headers: { 'cache-control': 'no-store' } })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not load sales.'
