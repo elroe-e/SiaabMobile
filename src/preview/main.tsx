@@ -49,4 +49,6 @@ function TestCopy() {
 }
 
 if (!document.documentElement.dataset.theme) document.documentElement.dataset.theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+// The artifact host may rebuild the <html> tag, so the attribute in index.html is not enough.
+document.documentElement.dataset.glisseRefraction = 'off'
 createRoot(document.getElementById('root')!).render(<TestCopy />)
