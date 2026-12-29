@@ -313,4 +313,4 @@ html:not([data-admin]) .s-footer .s-footer-shop { color: #c9d3e2; }
 /* Contact ways need the full width on a phone, or the email address is cut off */
 @media (max-width: 560px) { .contact-methods { grid-template-columns: minmax(0, 1fr); } .contact-method { min-height: 72px; } }
 @media (max-width: 800px) { .s-strip a { padding-inline: 4px; } .trade-steps-list small { display: none; } }
-html:not([data-admin]) .trade-steps-list li.active > span { border-color: #fff; background: #fff; color: #17243c; }
+html:not([data-admin]) .trade-page .trade-steps-list li.active > span { border-color: #fff; background: #fff; color: #17243c; }
