@@ -264,7 +264,6 @@ html[data-theme="dark"] .s-btn[aria-pressed="true"] svg { fill: var(--s-accent);
   .s-bottom-full[inert] { transform: translateY(14px); }
   .floating-call { right: 14px; bottom: calc(84px + env(safe-area-inset-bottom)); }
   .floating-call-top { display: none; }
-  .story-hero { padding-bottom: calc(76vw + 10px); }
 }
 @media (prefers-reduced-motion: reduce) { .s-bottom > div { transition: none; } }
 .s-toast { position: fixed; z-index: 60; bottom: calc(84px + env(safe-area-inset-bottom)); left: 50%; max-width: calc(100% - 140px); padding: 11px 17px; transform: translateX(-50%); border-radius: 12px; background: #1a1823f2; color: #fff; font-size: 14px; font-weight: 550; text-align: center; pointer-events: none; }
@@ -290,4 +289,8 @@ html[data-theme="dark"] .s-btn[aria-pressed="true"] svg { fill: var(--s-accent);
   .s-footer-top { flex-direction: column; align-items: flex-start; }
   .s-footer-grid { display: none; }
   .s-footer-fold { display: block; }
+}
+@media (max-width: 680px) {
+  .container .story-hero { min-height: 0; padding-bottom: 0; }
+  .story-hero .story-art { position: static; width: 76%; margin: 26px 0 0 auto; }
 }
