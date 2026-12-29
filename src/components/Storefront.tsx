@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
-import { BatteryCharging, Camera, ChevronDown, Cpu, HardDrive, Monitor, Phone as PhoneIcon, Share2, Smartphone } from 'lucide-react'
+import { BatteryCharging, Camera, ChevronDown, Cpu, HardDrive, Monitor, PhoneCall as PhoneIcon, Share2, Smartphone } from './icons'
 import { useStoreData } from '../context/StoreDataContext'
 import type { Phone, SpecMode } from '../types'
 import { useT } from '../i18n'

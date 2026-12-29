@@ -1,13 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowRight, CalendarClock, LayoutGrid } from 'lucide-react'
+import { ArrowRight, CalendarClock, DealTag, LayoutGrid, Star } from '../components/icons'
 import { HeroCarousel, newestPhones } from '../components/HeroCarousel'
 import { useStoreData } from '../context/StoreDataContext'
 import { useT } from '../i18n'
 import { categoryOf, isDeal, shopImage } from '../lib/categories'
 import { fullPhoneName, openingHoursForSearch } from '../lib/format'
-import { BrandGrid, DealIcon, ProductRail, Section, StarIcon } from './parts'
+import { BrandGrid, ProductRail, Section } from './parts'
 import { useBrowse } from './shell'
 import { useProducts } from './state'
 
@@ -31,7 +31,7 @@ export function ExploreStrip() {
   const t = useT()
   const { more } = useBrowse()
   if (!more.length) return null
-  const icons: Record<string, React.ReactNode> = { deals: <DealIcon />, new: <StarIcon />, upcoming: <CalendarClock /> }
+  const icons: Record<string, React.ReactNode> = { deals: <DealTag />, new: <Star />, upcoming: <CalendarClock /> }
   return <nav className="s-strip" aria-label={t("Explore")}>{more.map((item) => <Link key={item.key} href={`/${item.key}`}>{icons[item.key]}{t(item.label)}</Link>)}</nav>
 }
 

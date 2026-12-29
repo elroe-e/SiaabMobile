@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { Heart } from 'lucide-react'
+import { Heart } from '../components/icons'
 import { categories, categoryOf, configuration, isDeal, productPath } from '../lib/categories'
 import { brandLogo } from '../lib/brandLogos'
 import { fullPhoneName } from '../lib/format'
@@ -13,13 +13,6 @@ import { useShop } from './state'
 export function useMoney() {
   const t = useT()
   return (amount: number) => `${Math.round(amount).toLocaleString('en-US')} ${t("birr")}`
-}
-
-export function DealIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d="M1.34 12.1 12.1 5.87a.9.9 0 0 1 .7-.08l4.12 1.14a.97.97 0 0 1 .69 1.16l-.99 3.89a.9.9 0 0 1-.42.58L5.12 19.01a.85.85 0 0 1-1.17-.31l-2.92-5.43a.86.86 0 0 1 .31-1.17zm14.18-4.63a1.03 1.03 0 1 0 0 2.06 1.03 1.03 0 0 0 0-2.06z" /><path fill="none" stroke="currentColor" strokeWidth=".9" d="M17.56 6.89c1.22-.27 2.38-.35 2.96-.23 1.35.29 2.01 1.61 1.4 2.75-.39.74-1.19 1.01-2.02.82-1.72-.39-4.43-1.49-4.36-2.15" /></svg>
-}
-export function StarIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.35 14.65 9.1h8.1l-6.58 5.14 2.48 8.21L12 17.34l-6.65 5.11 2.48-8.21L1.25 9.1h8.1z" /></svg>
 }
 
 export function SaveButton({ product, label = false }: { product: Phone; label?: boolean }) {

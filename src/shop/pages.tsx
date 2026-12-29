@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ChevronDown, Heart, Minus, PhoneCall, Plus, Repeat, ShoppingCart } from 'lucide-react'
+import { ChevronDown, Heart, Minus, PhoneCall, Plus, Repeat, ShoppingCart } from '../components/icons'
 import { telLink } from '../components/Storefront'
 import { useStoreData } from '../context/StoreDataContext'
 import { useT } from '../i18n'

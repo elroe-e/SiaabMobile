@@ -7,7 +7,7 @@ import {
   ArrowLeft, ArrowRight, ArrowUpRight, CalendarCheck, Check, CircleHelp,
   Clock3, CreditCard, MessageCircle, PackageCheck, PhoneCall, GitCompare, ShieldCheck, Smartphone,
   Sparkles, X,
-} from 'lucide-react'
+} from './components/icons'
 import { phones, placeholderImages } from './data/phones'
 import { estimateTradeIn } from './lib/tradeIn'
 import { formatPrice, formatStorage, fullPhoneName } from './lib/format'

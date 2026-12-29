@@ -89,7 +89,6 @@ html:not(:has(.admin-root)) .s-hero .hero-dots button.active::before { backgroun
 .s-strip { display: flex; gap: 8px; margin: 0 0 18px; }
 .s-strip a { display: flex; flex: 1; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 6px 10px; border-radius: 99px; background: var(--s-chip); font-size: 13px; font-weight: 620; line-height: 1.15; text-align: center; }
 .s-strip svg { flex: none; width: 18px; height: 18px; color: var(--s-accent); }
-.s-strip a:first-child svg { width: 23px; height: 23px; }
 @media (min-width: 801px) {
   .s-grid-icons { display: flex; justify-content: space-between; margin-block: 26px 22px; }
   .s-grid-icons a { flex: 1; font-size: 14px; }
@@ -117,8 +116,8 @@ html:not(:has(.admin-root)) .s-hero .hero-dots button.active::before { backgroun
 .s-card > .s-badge { position: absolute; top: 9px; left: 8px; max-width: calc(100% - 46px); padding-inline: 6px; overflow: hidden; font-size: 11.5px; letter-spacing: -.01em; text-overflow: ellipsis; }
 .s-example { position: absolute; bottom: 7px; left: 8px; padding: 2px 7px; border-radius: 7px; background: #1a1823d9; color: #fff; font-size: 11px; font-weight: 550; }
 .s-heart { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #c6cad9; border-radius: 50%; background: #e4e7ef; color: #2b2c33; cursor: pointer; }
-.s-heart[aria-pressed="true"] svg, .s-btn[aria-pressed="true"] svg { fill: #841da6; stroke: #841da6; }
-html[data-theme="dark"] .s-btn[aria-pressed="true"] svg { fill: var(--s-accent); stroke: var(--s-accent); }
+.s-heart[aria-pressed="true"] svg, .s-btn[aria-pressed="true"] svg { fill: #841da6; color: #841da6; }
+html[data-theme="dark"] .s-btn[aria-pressed="true"] svg { fill: var(--s-accent); color: var(--s-accent); }
 .s-card-copy { display: flex; flex: 1; flex-direction: column; gap: 4px; padding: 10px; }
 .s-card-copy small { overflow: hidden; color: var(--muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
 .s-card h3 { margin: 0; font-size: 15px; line-height: 1.25; letter-spacing: -.02em; overflow-wrap: anywhere; }
@@ -295,3 +294,4 @@ html[data-theme="dark"] .s-btn[aria-pressed="true"] svg { fill: var(--s-accent);
   .story-hero .story-art { position: static; width: 76%; margin: 26px 0 0 auto; }
 }
 @media (min-width: 681px) and (max-width: 1000px) { .story-hero .story-art { width: 40%; } }
+html[data-theme="dark"] .story-bottom { border: 1px solid var(--line); background: var(--white); }
