@@ -126,10 +126,11 @@ function PhoneDetail() {
   if (!phone) return <NotFound />
   // The Advanced button only appears when the shop filled in specifications beyond the simple ones.
   const hasAdvanced = Object.keys(phone.advancedSpecs).length > 0
+  const hasDetails = hasAdvanced || Boolean(phone.configuration) || Object.values(phone.simpleSpecs).some((value) => value && value !== 'Not specified')
   const selected = phone.storageOptions.find((option) => option.gb === storage) ?? phone.storageOptions[0]!
   const orderMessage = phone.stock === 'out_of_stock'
     ? `Hello ${shop.name}, please let me know when ${fullPhoneName(phone.brand, phone.model)} is back in stock.`
-    : phoneOrderMessage(`${fullPhoneName(phone.brand, phone.model)}`, formatStorage(selected.gb), formatPrice(selected.price), `${shop.siteUrl}${pathname}`, shop.name)
+    : phoneOrderMessage(`${fullPhoneName(phone.brand, phone.model)}`, selected.gb ? formatStorage(selected.gb) : '', formatPrice(selected.price), `${shop.siteUrl}${pathname}`, shop.name)
   const orderUrl = createWhatsAppUrl(orderMessage, shop.whatsapp[0])
   const similar = phones.filter((item) => item.id !== phone.id && categoryOf(item) === categoryOf(phone))
     .sort((a, b) => Number(b.brand === phone.brand) - Number(a.brand === phone.brand) || Math.abs(a.price - phone.price) - Math.abs(b.price - phone.price)).slice(0, 4)
@@ -159,7 +160,7 @@ function PhoneDetail() {
         {categoryOf(phone) === 'phones' && <p className="s-note"><Smartphone size={16} /> <Link href={`/trade-in?target=${phone.slug}`}>{t("Trade in your old phone toward this one")}</Link></p>}
       </div>
     </div>
-    <section className="s-panel s-specs"><div className="spec-heading-row"><h2>{t("Product details")}</h2>{hasAdvanced && <SpecSwitcher mode={mode} onChange={setMode} />}</div>{mode === 'simple' || !hasAdvanced ? <><KeySpecs phone={phone} mode="simple" />{phone.configuration && <p>{phone.configuration}</p>}</> : <AdvancedSpecs phone={phone} />}</section>
+    {hasDetails && <section className="s-panel s-specs"><div className="spec-heading-row"><h2>{t("Product details")}</h2>{hasAdvanced && <SpecSwitcher mode={mode} onChange={setMode} />}</div>{mode === 'simple' || !hasAdvanced ? <><KeySpecs phone={phone} mode="simple" />{phone.configuration && <p>{phone.configuration}</p>}</> : <AdvancedSpecs phone={phone} />}</section>}
     {similar.length > 0 && <section className="s-similar"><h2>{t("You may also like")}</h2><ProductGrid products={similar} /></section>}
     {zoom && <div className="zoom-overlay" role="dialog" aria-modal="true" aria-label={`${phone.model} image viewer`} onClick={() => setZoom(false)} onTouchStart={(event) => { zoomTouch.current = event.touches[0]?.clientX ?? null }} onTouchEnd={(event) => { const start = zoomTouch.current; const end = event.changedTouches[0]?.clientX; zoomTouch.current = null; if (start === null || end === undefined || Math.abs(end - start) < 40) return; setGallery((current) => (current + (end < start ? 1 : phone.images.length - 1)) % phone.images.length) }}><button className="zoom-close" aria-label={t("Close image viewer")} onClick={() => setZoom(false)}><X /></button><button className="zoom-arrow zoom-prev" aria-label={t("Previous image")} onClick={(event) => { event.stopPropagation(); setGallery((gallery + phone.images.length - 1) % phone.images.length) }}><ArrowLeft /></button><img src={phone.images[gallery]} alt={`${fullPhoneName(phone.brand, phone.model)}`} onClick={(event) => event.stopPropagation()} /><button className="zoom-arrow zoom-next" aria-label={t("Next image")} onClick={(event) => { event.stopPropagation(); setGallery((gallery + 1) % phone.images.length) }}><ArrowRight /></button>{phone.images.length > 1 && <div className="zoom-dots" aria-hidden="true">{phone.images.map((image, index) => <span key={image} className={index === gallery ? 'active' : ''} />)}</div>}</div>}
   </div>

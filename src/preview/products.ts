@@ -1,18 +1,21 @@
-import { placeholderImages } from '../data/phones'
-import type { StoreData } from '../context/StoreDataContext'
-import { defaultStoreData } from '../context/StoreDataContext'
-import type { Category, Phone, UpcomingPhone } from '../types'
+import type { Category, UpcomingPhone } from '../types'
 
-const none = { display: '', camera: '', battery: '', storage: '', ram: '', chipset: '' }
+/** One product of the test copy, as the admin and the shop's own code read it from the database. */
+export type SeedProduct = {
+  id: string; example: boolean; category: Category; brand: string; model: string; slug: string; about: string; specs: Record<string, unknown>; createdAt: string
+  color: string; colorHex: string; sizes: { ramGb: number; storageGb: number; price: number; oldPrice?: number; stock: number }[]
+  /** Kept beside the row because the database has no box for them. */
+  configuration?: string; image?: string; popular: number
+}
 
 /** The shop's own phones, copied by hand from the public pages of siaabmobile.com on 2026-12-29. Their photos could not be copied, so they show the site's stand-in drawing. */
-export const shopPhones: Phone[] = [
-  { id: 'xiaomi-14', slug: 'xiaomi-14', brand: 'Xiaomi', model: 'Xiaomi 14', price: 58000, color: { name: 'Black', hex: '#26282c' }, display: '6.36″', camera: '50 MP + 50 MP + 50 MP', battery: '4610 mAh, 90 W', chipset: 'Qualcomm Snapdragon 8 Gen 3 (4 nm)' },
-  { id: 'xiaomi-13-ultra', slug: 'xiaomi-13-ultra', brand: 'Xiaomi', model: 'Xiaomi 13 ultra', price: 78000, color: { name: 'White', hex: '#e9e9e6' }, display: '6.73″, 120 Hz', camera: '50 MP + 50 MP + 50 MP + 50 MP', battery: '5000 mAh, 90 W', chipset: 'Qualcomm Snapdragon 8 Gen 2' },
-].map(({ color, display, camera, battery, chipset, ...item }): Phone => ({
-  ...item, tagline: '', currency: 'ETB', stock: 'low_stock', stockCount: 1, condition: 'new', warrantyMonths: 12, colors: [color],
-  storageOptions: [{ gb: 512, price: item.price }], images: placeholderImages(item.slug, color.hex), badges: [], popular: 1, createdAt: '2026-11-01', tradeInEligible: true, fiveG: true, ram: 16,
-  simpleSpecs: { display, camera, battery, storage: '512 GB', ram: '16 GB', chipset }, advancedSpecs: {},
+const shopProducts: SeedProduct[] = [
+  { slug: 'xiaomi-14', model: 'Xiaomi 14', price: 58000, color: 'Black', colorHex: '#26282c', cameras: 3, specs: { display: { sizeInches: 6.36 }, batteryMah: 4610, chargingWatts: 90, chipset: 'Qualcomm Snapdragon 8 Gen 3 (4 nm)', fiveG: true } },
+  { slug: 'xiaomi-13-ultra', model: 'Xiaomi 13 ultra', price: 78000, color: 'White', colorHex: '#e9e9e6', cameras: 4, specs: { display: { sizeInches: 6.73, refreshRateHz: 120 }, batteryMah: 5000, chargingWatts: 90, chipset: 'Qualcomm Snapdragon 8 Gen 2', fiveG: true } },
+].map(({ price, cameras, specs, ...item }) => ({
+  ...item, id: item.slug, example: false, category: 'phones', brand: 'Xiaomi', about: '', createdAt: '2026-11-01', popular: 1,
+  specs: { ...specs, rearCamera: Array.from({ length: cameras }, (_, index) => ({ name: index ? `Camera ${index + 1}` : 'Main', megapixels: 50 })) },
+  sizes: [{ ramGb: 16, storageGb: 512, price, stock: 1 }],
 }))
 
 const picture = (name: string) => `./examples/${name}.webp`
@@ -41,21 +44,21 @@ const rows: Row[] = [
 ]
 
 /** Made-up stock from the design file, so every part of the test copy can be tried. Each one is marked "Example". */
-export const examples: Phone[] = rows.map(([category, brand, model, price, oldPrice, configuration, image, about], index) => {
-  const gb = Number(/^(\d+) GB$/.exec(configuration)?.[1] ?? 0)
+const exampleProducts: SeedProduct[] = rows.map(([category, brand, model, price, oldPrice, configuration, image, about], index) => {
+  const laptop = /^(\d+) GB RAM · (\d+) GB SSD$/.exec(configuration)
+  const storageGb = Number(laptop?.[2] ?? /^(\d+) GB$/.exec(configuration)?.[1] ?? 0)
+  const ramGb = Number(laptop?.[1] ?? (storageGb ? 8 : 0))
+  const size = { ramGb, storageGb, price, ...(oldPrice ? { oldPrice } : {}), stock: 5 }
   return {
-    id: `example-${index}`, slug: `example-${index}`, example: true, category, brand, model, tagline: about, price, ...(oldPrice ? { oldPrice } : {}), currency: 'ETB',
-    stock: 'in_stock', stockCount: 5, condition: 'new', warrantyMonths: 0, colors: [],
-    storageOptions: gb >= 256 ? [{ gb, price }, { gb: gb * 2, price: price + 14000 }] : [{ gb, price }],
-    ...(gb ? {} : { configuration }), images: [picture(image)], badges: [], popular: 100 - index, createdAt: `2026-12-${String(28 - index).padStart(2, '0')}`,
-    tradeInEligible: false, fiveG: category === 'phones', ram: 0, simpleSpecs: { ...none, storage: gb ? configuration : '' }, advancedSpecs: {},
+    id: `example-${index}`, slug: `example-${index}`, example: true, category, brand, model, about, specs: {}, createdAt: `2026-12-${String(28 - index).padStart(2, '0')}`,
+    color: 'Unspecified', colorHex: '#777777', sizes: category === 'phones' && storageGb ? [size, { ramGb, storageGb: storageGb * 2, price: price + 14000, stock: 3 }] : [size],
+    ...(storageGb ? {} : { configuration }), image: picture(image), popular: 100 - index,
   }
 })
 
-const upcoming: UpcomingPhone[] = [['REDMAGIC', '10 Pro', 'phone-gaming', 105000], ['iQOO', '13', 'phone-graphite', 89500]].map(([brand, model, image, price]) => ({
+export const seedProducts = [...shopProducts, ...exampleProducts]
+
+export const exampleUpcoming: UpcomingPhone[] = [['REDMAGIC', '10 Pro', 'phone-gaming', 105000], ['iQOO', '13', 'phone-graphite', 89500]].map(([brand, model, image, price]) => ({
   id: `example-${model}`, slug: `example-${model}`, brand: String(brand), model: String(model), expectedDate: 'Example', dateSort: '2027-01-01', teaser: 'An example of a phone that is on its way.',
   expectedPriceRange: `${Number(price).toLocaleString('en-US')} birr`, keyRumoredSpecs: ['256 GB'], image: picture(String(image)), notifyEnabled: true,
 }))
-
-/** The live site lists no upcoming phones today. */
-export const storeData = (withExamples: boolean): StoreData => ({ ...defaultStoreData, upcomingPhones: withExamples ? upcoming : [] })

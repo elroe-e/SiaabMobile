@@ -238,3 +238,35 @@ describe('drafts', () => {
     expect(published.error?.message).toMatch(/Confirm model specifications before publishing/)
   })
 })
+
+describe('product categories', () => {
+  const saved = async (slug: string) => (await publicDb.from('public_models').select('category').eq('slug', slug).maybeSingle()).data?.category
+  const add = (slug: string, category: string, size: { ramGb: number; storageGb: number }) => seller.rpc('create_inventory', {
+    p_model: { brand: 'Anker', name: slug, slug, category, status: 'available', specs: {}, specsReviewed: true, published: true },
+    p_kind: 'new', p_variant: { ...size, colorName: 'Unspecified', price: 5400, stockCount: 4 }, p_unit: null,
+  })
+
+  it('keeps a product without a category a phone, and refuses a category the shop does not have', async () => {
+    await addPhone(seller, 'new', 'plain-phone')
+    expect(await saved('plain-phone')).toBe('phones')
+    expect((await add('mystery', 'furniture', { ramGb: 0, storageGb: 0 })).error?.message).toMatch(/category/)
+  })
+
+  it('shows a product under the category staff chose, moves it, and allows one without RAM or storage', async () => {
+    expect((await add('power-bank', 'phone-accessories', { ramGb: 0, storageGb: 0 })).error).toBeNull()
+    expect((await add('big-laptop', 'laptops', { ramGb: 64, storageGb: 4096 })).error).toBeNull()
+    const { buildCatalog } = await import('../lib/db/catalog-rows')
+    const load = async () => buildCatalog({
+      models: (await publicDb.from('public_models').select('*').eq('status', 'available')).data as never, variants: (await publicDb.from('public_variants').select('*')).data as never,
+      photos: [], units: [],
+    }, (path) => path)
+    const { filledCategories } = await import('../lib/categories')
+    const catalog = await load()
+    expect(filledCategories(catalog).map((item) => item.key)).toEqual(['phones', 'laptops', 'phone-accessories'])
+    expect(catalog.find((item) => item.slug === 'power-bank')).toMatchObject({ category: 'phone-accessories', ram: 0, warrantyMonths: 0, tradeInEligible: false, simpleSpecs: { storage: '', ram: '' } })
+    expect(catalog.find((item) => item.slug === 'big-laptop')?.simpleSpecs).toMatchObject({ storage: '4 TB', ram: '64 GB' })
+
+    expect((await seller.from('phone_models').update({ category: 'computer-accessories' }).eq('slug', 'power-bank')).error).toBeNull()
+    expect(filledCategories(await load()).map((item) => item.key)).toEqual(['phones', 'laptops', 'computer-accessories'])
+  })
+})

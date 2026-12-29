@@ -4,7 +4,7 @@ import { LANGUAGE_COOKIE, parseLanguage } from '../../src/i18n/language'
 import { categories, isCategory, productPath } from '../../src/lib/categories'
 import { fullPhoneName } from '../../src/lib/format'
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import App from '../../src/App'
 import { getPublicCatalog } from '../../src/lib/db/public-catalog'
 import { loadStorefront } from '../../src/lib/db/public-store'
@@ -61,6 +61,9 @@ export default async function StorefrontPage({ params }: { params: Promise<{ slu
   const { catalog, storeData, offline } = await loadStorefront()
   const path = slug.join('/')
   const isPhonePage = catalog.some((item) => productPath(item) === `/${path}`)
+  // Staff can move a product to another category, which moves its page; links shared before that still arrive.
+  const moved = !isPhonePage && slug.length === 2 && isCategory(slug[0]) ? catalog.find((item) => item.slug === slug[1]) : undefined
+  if (moved) redirect(productPath(moved))
   if (!knownPages.has(path) && !isPhonePage) notFound()
   return <Suspense fallback={<LoadingStorefront />}><App initialPhones={catalog} initialLang={initialLang} initialStoreData={storeData} offline={offline} /></Suspense>
 }

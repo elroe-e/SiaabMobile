@@ -24,6 +24,7 @@ export function navigate(next: string, { replace = false, scroll = true } = {}) 
 
 const router = {
   push: (href: string) => navigate(href),
+  refresh: () => undefined,
   replace: (href: string, options?: { scroll?: boolean }) => navigate(href, { replace: true, ...options }),
 }
 export const useRouter = () => router

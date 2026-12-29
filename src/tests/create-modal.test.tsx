@@ -240,3 +240,23 @@ describe('colour and spec helpers', () => {
     expect(visibleColors([{ name: 'Unspecified', hex: '#777' }, { name: 'Blue', hex: '#00f' }])).toEqual([{ name: 'Blue', hex: '#00f' }])
   })
 })
+
+describe('Add form for other categories', () => {
+  it('adds an accessory without RAM, storage, colour or an online search', async () => {
+    const user = userEvent.setup()
+    const onCreate = vi.fn(async (_body: Record<string, unknown>) => ({ modelId: 'm1' }))
+    const onFinished = vi.fn()
+    render(<CreateInventoryModal role="owner" onClose={() => undefined} onCreate={onCreate} onFinished={onFinished} />)
+    expect(screen.getByLabelText(/^Category/)).toHaveValue('phones')
+    await user.selectOptions(screen.getByLabelText(/^Category/), 'Phone accessories')
+    await user.type(screen.getByLabelText('Brand'), 'Anker')
+    await user.type(screen.getByLabelText('Model'), 'Power Bank')
+    await user.type(screen.getByLabelText(/^Price/), '5400')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(await screen.findByRole('checkbox', { name: /details look right/i }))
+    await user.click(screen.getByRole('button', { name: 'Save product' }))
+    await waitFor(() => expect(onFinished).toHaveBeenCalledWith('Product saved and published without photos.'))
+    expect(fetch).not.toHaveBeenCalled()
+    expect(onCreate.mock.calls[0]![0]).toMatchObject({ category: 'phone-accessories', specs: {}, isPublished: true, variant: { ramGb: 0, storageGb: 0, colorName: 'Unspecified', price: 5400 } })
+  })
+})

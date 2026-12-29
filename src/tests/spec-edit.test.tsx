@@ -86,7 +86,7 @@ describe('editing a phone already in the system', () => {
   it('lets a seller change the model name and specifications from the pencil button, then publish', async () => {
     const user = userEvent.setup()
     render(<InventoryManager role="staff" />)
-    const [pencil] = await screen.findAllByTitle('Edit phone details and specifications')
+    const [pencil] = await screen.findAllByTitle('Edit details, category and specifications')
     await user.click(pencil!)
     const dialog = screen.getByRole('dialog')
     const name = within(dialog).getByLabelText(/^Model name/)

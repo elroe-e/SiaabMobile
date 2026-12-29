@@ -3,7 +3,7 @@ export type SpecMode = 'simple' | 'advanced'
 export type Category = 'phones' | 'tablets' | 'laptops' | 'wearables' | 'games' | 'phone-accessories' | 'computer-accessories'
 export interface StorageOption { gb: number; price: number }
 export interface Phone {
-  /** Left out for phones, the only kind the shop database holds so far. */
+  /** Left out means a phone. */
   category?: Category
   /** Replaces the storage and memory line for products without them, such as "Wireless earbuds". */
   configuration?: string
