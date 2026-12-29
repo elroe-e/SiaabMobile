@@ -118,6 +118,8 @@ html:not([data-admin]) .s-hero .hero-dots button.active::before { background: va
 .s-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 8px; margin: 1px 0 8px; color: var(--ink); font-size: 16px; font-weight: 600; }
 .s-price del { color: var(--muted); font-size: 13px; font-weight: 400; }
 .s-card-copy .s-btn { margin-top: auto; padding-inline: 8px; }
+/* Light on cards, so photos and prices lead; the product page keeps the solid button */
+.s-card-copy .s-btn:not(.s-btn-quiet) { background: var(--blue-pale); color: var(--blue); }
 @media (max-width: 560px) { .s-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
 .s-brands { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
 .s-brands a { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 84px; padding: 8px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--s-chip); font-size: 13px; font-weight: 500; }
