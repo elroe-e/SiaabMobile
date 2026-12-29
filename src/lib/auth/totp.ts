@@ -51,4 +51,4 @@ export function verifyTotp(secret: string, code: string, atSeconds = Date.now() 
 }
 
 export const otpauthUrl = (secret: string, account: string) =>
-  `otpauth://totp/${encodeURIComponent(`Siaab Mobile:${account}`)}?secret=${secret}&issuer=${encodeURIComponent('Siaab Mobile')}&algorithm=SHA1&digits=6&period=30`
+  `otpauth://totp/${encodeURIComponent(`Siaab Tech:${account}`)}?secret=${secret}&issuer=${encodeURIComponent('Siaab Tech')}&algorithm=SHA1&digits=6&period=30`

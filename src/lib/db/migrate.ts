@@ -343,6 +343,12 @@ const MIGRATIONS = [
       end;
       $fn$;`,
   },
+  // The shop is now called Siaab Tech. A name the owner typed in Settings stays.
+  {
+    version: '008_siaab_tech',
+    sql: `alter table public.shop_settings alter column name set default 'Siaab Tech';
+      update public.shop_settings set name = 'Siaab Tech' where name = 'Siaab Mobile';`,
+  },
 ]
 const LOCK_ID = 727_001
 

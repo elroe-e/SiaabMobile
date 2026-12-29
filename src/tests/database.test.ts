@@ -32,7 +32,7 @@ describe('database setup', () => {
     const { count } = await publicDb.from('trade_in_values').select('id', { count: 'exact', head: true })
     expect(count).toBeGreaterThan(100)
     const { data } = await publicDb.from('public_shop_settings').select('name,phone').maybeSingle()
-    expect(data).toMatchObject({ name: 'Siaab Mobile' })
+    expect(data).toMatchObject({ name: 'Siaab Tech' })
   })
 })
 

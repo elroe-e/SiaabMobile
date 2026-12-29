@@ -23,8 +23,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug?: st
     if (phone) return {
       title: `${fullPhoneName(phone.brand, phone.model)}`,
       alternates,
-      description: `${fullPhoneName(phone.brand, phone.model)}: stock, ETB price, storage options, warranty and full specifications at Siaab Mobile.`,
-      openGraph: { title: `${fullPhoneName(phone.brand, phone.model)} | Siaab Mobile`, description: `${fullPhoneName(phone.brand, phone.model)} at Siaab Mobile.`, images: [phone.images.find((image) => !image.startsWith('data:')) ?? '/og-image.png'] },
+      description: `${fullPhoneName(phone.brand, phone.model)}: stock, ETB price, storage options, warranty and full specifications at Siaab Tech.`,
+      openGraph: { title: `${fullPhoneName(phone.brand, phone.model)} | Siaab Tech`, description: `${fullPhoneName(phone.brand, phone.model)} at Siaab Tech.`, images: [phone.images.find((image) => !image.startsWith('data:')) ?? '/og-image.png'] },
     }
   }
   const titles: Record<string, string> = {
@@ -50,7 +50,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug?: st
 }
 
 function LoadingStorefront() {
-  return <main className="container page-container" aria-busy="true"><p>Loading Siaab Mobile…</p></main>
+  return <main className="container page-container" aria-busy="true"><p>Loading Siaab Tech…</p></main>
 }
 
 const knownPages = new Set(['', ...categories.map((item) => item.key), 'categories', 'all', 'deals', 'new', 'search', 'cart', 'saved', 'account', 'help', 'compare', 'upcoming', 'trade-in', 'about', 'contact', 'brands'])

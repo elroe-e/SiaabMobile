@@ -3,9 +3,9 @@ import type { MetadataRoute } from 'next'
 // Chrome uses this when someone adds the shop to their home screen.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'SiaabMobile',
-    short_name: 'SiaabMobile',
-    description: 'Phones, trade-ins and honest advice at Siaab Mobile in Addis Ababa.',
+    name: 'Siaab Tech',
+    short_name: 'Siaab Tech',
+    description: 'Phones, trade-ins and honest advice at Siaab Tech in Addis Ababa.',
     id: '/',
     start_url: '/',
     scope: '/',

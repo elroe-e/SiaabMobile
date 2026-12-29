@@ -12,18 +12,18 @@ const manrope = Manrope({ subsets: ['latin'], weight: ['400', '500', '600', '700
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://siaabmobile.com'),
-  title: { default: 'Siaab Mobile — Find your next phone', template: '%s | Siaab Mobile' },
-  description: 'Find trusted phones, browse upcoming devices and estimate your trade-in at Siaab Mobile in Addis Ababa.',
+  title: { default: 'Siaab Tech — Find your next phone', template: '%s | Siaab Tech' },
+  description: 'Find trusted phones, browse upcoming devices and estimate your trade-in at Siaab Tech in Addis Ababa.',
   openGraph: {
-    title: 'Siaab Mobile — Find your next phone',
+    title: 'Siaab Tech — Find your next phone',
     description: 'Thoughtful phone shopping, trusted warranties and easy in-store trade-ins.',
     type: 'website',
     // PNG, because WhatsApp, Telegram and Facebook do not draw SVG previews.
-    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'Siaab Mobile: find your next phone in Addis Ababa' }],
+    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'Siaab Tech: find your next phone in Addis Ababa' }],
   },
   twitter: { card: 'summary_large_image' },
-  applicationName: 'SiaabMobile',
-  appleWebApp: { capable: true, title: 'SiaabMobile', statusBarStyle: 'default' },
+  applicationName: 'Siaab Tech',
+  appleWebApp: { capable: true, title: 'Siaab Tech', statusBarStyle: 'default' },
   icons: { icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }, { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }], apple: '/icons/apple-touch-icon.png' },
 }
 

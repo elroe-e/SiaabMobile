@@ -47,7 +47,7 @@ function LanguageButton() {
 
 export function Logo() {
   const t = useT()
-  return <Link href="/" className="s-logo" aria-label={t("siaabmobile home")}><BrandMark size={34} /><span>{t("siaab")}<b>{t("mobile")}</b></span></Link>
+  return <Link href="/" className="s-logo" aria-label={t("Siaab Tech home")}><BrandMark size={34} /><span>{t("siaab")}<b>{t("tech")}</b></span></Link>
 }
 
 function HeaderSearch() {

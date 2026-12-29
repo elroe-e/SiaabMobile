@@ -31,7 +31,7 @@ export function ShareButton({ title, url }: { title: string; url: string }) {
   const t = useT()
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
-  const text = `${title} at Siaab Mobile`
+  const text = `${title} at Siaab Tech`
   const share = async () => {
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try { await navigator.share({ title, text, url }) } catch { /* the person closed the share sheet */ }

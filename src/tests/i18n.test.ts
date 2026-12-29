@@ -5,7 +5,7 @@ import { translate } from '../i18n'
 import { parseLanguage } from '../i18n/language'
 
 // Text that is intentionally shown as-is in every language (names, symbols, toggle labels).
-const keepAsIs = new Set(['siaabmobile home', 'siaab', 'mobile', 'EN', 'Switch to English', 'ወደ አማርኛ ቀይር (Switch to Amharic)', '+251 … / @username / email', '@Siaabmobiles', 'Close'])
+const keepAsIs = new Set(['Siaab Tech home', 'siaab', 'tech', 'EN', 'Switch to English', 'ወደ አማርኛ ቀይር (Switch to Amharic)', '+251 … / @username / email', '@Siaabmobiles', 'Close'])
 
 describe('Amharic translations', () => {
   it('translates known text, keeps English otherwise, and leaves English mode alone', () => {

@@ -11,5 +11,5 @@ export const metadata: Metadata = { title: 'Page not found', robots: { index: fa
 export default async function NotFound() {
   const initialLang = parseLanguage((await cookies()).get(LANGUAGE_COOKIE)?.value)
   const { catalog, storeData, offline } = await loadStorefront()
-  return <Suspense fallback={<main className="container page-container" aria-busy="true"><p>Loading Siaab Mobile…</p></main>}><App initialPhones={catalog} initialLang={initialLang} initialStoreData={storeData} offline={offline} /></Suspense>
+  return <Suspense fallback={<main className="container page-container" aria-busy="true"><p>Loading Siaab Tech…</p></main>}><App initialPhones={catalog} initialLang={initialLang} initialStoreData={storeData} offline={offline} /></Suspense>
 }

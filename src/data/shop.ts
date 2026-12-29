@@ -1,5 +1,5 @@
 export const shop = {
-  name: 'Siaab Mobile',
+  name: 'Siaab Tech',
   tagline: 'A better way to find your next phone.',
   currency: 'ETB',
   currencySymbol: 'Br',
