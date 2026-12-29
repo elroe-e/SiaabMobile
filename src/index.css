@@ -910,26 +910,26 @@ p { color: var(--muted); line-height: 1.72; }
 
 /* Dark theme. Colours for individual rules are generated at build time by postcss-dark-theme.cjs;
    these are the shared tokens and the few spots that need a hand-picked value. The admin stays light. */
-html[data-theme="dark"]:not(:has(.admin-root)) {
+html[data-theme="dark"]:not([data-admin]) {
   color-scheme: dark;
   --ink: #e8edf6; --ink-soft: #c5cedc; --blue: #5b93ff; --blue-dark: #7aa7ff; --blue-pale: #172644;
   --paper: #0d121b; --white: #151c29; --muted: #a2adc0; --muted-light: #929eb3; --line: #253045;
   --green: #4cc99a; --green-pale: #10291f; --red: #f29191; --red-pale: #34191c;
   --shadow: 0 14px 40px rgba(0, 0, 0, .45); --shadow-soft: 0 5px 22px rgba(0, 0, 0, .35);
 }
-html[data-theme="dark"]:not(:has(.admin-root)) .button-primary,
-html[data-theme="dark"]:not(:has(.admin-root)) .brand-chips button.active { background: #2563eb; border-color: #2563eb; }
-@media (hover: hover) and (pointer: fine) { html[data-theme="dark"]:not(:has(.admin-root)) .button-primary:hover { background: #1d4fd8; } }
-html[data-theme="dark"]:not(:has(.admin-root)) .button-dark { background: #24304a; }
-html[data-theme="dark"]:not(:has(.admin-root)) .site-footer,
-html[data-theme="dark"]:not(:has(.admin-root)) .trade-aside { background: #080c13; }
-html[data-theme="dark"]:not(:has(.admin-root)) ::selection { color: #fff; background: #2563eb; }
+html[data-theme="dark"]:not([data-admin]) .button-primary,
+html[data-theme="dark"]:not([data-admin]) .brand-chips button.active { background: #2563eb; border-color: #2563eb; }
+@media (hover: hover) and (pointer: fine) { html[data-theme="dark"]:not([data-admin]) .button-primary:hover { background: #1d4fd8; } }
+html[data-theme="dark"]:not([data-admin]) .button-dark { background: #24304a; }
+html[data-theme="dark"]:not([data-admin]) .site-footer,
+html[data-theme="dark"]:not([data-admin]) .trade-aside { background: #080c13; }
+html[data-theme="dark"]:not([data-admin]) ::selection { color: #fff; background: #2563eb; }
 .theme-toggle { width: 37px; height: 37px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--white); color: var(--ink); cursor: pointer; transition: transform .16s var(--ease-out), background .16s ease; }
 .theme-toggle:active { transform: scale(.94); }
 @media (hover: hover) and (pointer: fine) { .theme-toggle:hover { background: var(--blue-pale); } }
 @media (max-width: 420px) { .header-actions { gap: 7px; } .theme-toggle, .lang-toggle { height: 35px; } .theme-toggle { width: 35px; } .lang-toggle { min-width: 40px; padding: 0 8px; } }
 .admin-root { color-scheme: light; }
-html[data-theme="dark"]:not(:has(.admin-root)) .trade-steps-list li.active > span { color: #17243c; }
+html[data-theme="dark"]:not([data-admin]) .trade-steps-list li.active > span { color: #17243c; }
 /* Phone cards: brand logo, savings, two-line chip names, an even photo frame and a shimmer while photos load */
 .phone-brand { display: inline-flex; align-items: center; gap: 5px; }
 .phone-brand svg { flex: none; width: 13px; height: 13px; }
@@ -952,7 +952,7 @@ html[data-theme="dark"]:not(:has(.admin-root)) .trade-steps-list li.active > spa
   .floating-call { width: 50px; height: 50px; }
   .site-footer { padding-bottom: 76px; }
 }
-html[data-theme="dark"]:not(:has(.admin-root)) .upcoming-teaser { background: #111826; border-block: 1px solid var(--line); }
+html[data-theme="dark"]:not([data-admin]) .upcoming-teaser { background: #111826; border-block: 1px solid var(--line); }
 /* Call buttons beside WhatsApp: on cards and in the phone page's bottom bar */
 .button-call { color: var(--green); background: var(--green-pale); }
 @media (hover: hover) and (pointer: fine) { .button-call:hover { background: #d3ecdf; } }

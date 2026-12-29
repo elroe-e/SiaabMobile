@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Button, Glass, Sheet, TabBar } from 'glisse'
+import { Button, Sheet, TabBar } from 'glisse'
 import { Heart, House, LayoutGrid, MapPin, Menu, Moon, PhoneCall, Search, ShoppingCart, Sun, UserRound } from '../components/icons'
 import { BrandMark } from '../components/BrandMark'
 import { telLink } from '../components/Storefront'
@@ -78,7 +78,7 @@ export function TopBar() {
     [t("Account and help"), [{ key: 'saved', label: 'Saved items' }, { key: 'account', label: 'Account' }, { key: 'cart', label: 'Cart' }, { key: 'help', label: 'Help' }, { key: 'about', label: 'Our story' }, { key: 'contact', label: 'Contact' }]],
   ]
   return <>
-    <header className="s-header"><Glass variant="regular" className="s-header-glass" aria-hidden="true" />
+    <header className="s-header">
       <div className="s-wrap s-head">
         <button type="button" className="s-icon s-menu" onClick={() => setOpen(true)} aria-label={t("Open menu")} aria-haspopup="dialog"><Menu size={21} /></button>
         <Logo />
@@ -103,9 +103,6 @@ export function TopBar() {
   </>
 }
 
-/** React 18 passes `inert` through only as text. */
-const unreachable = (yes: boolean) => (yes ? { inert: '' } : {}) as { inert?: boolean }
-
 /** The phone menu bar. Like the design it follows, it folds to Home and Search while scrolling down and returns on the way up. */
 export function BottomBar() {
   const t = useT()
@@ -127,6 +124,10 @@ export function BottomBar() {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+  // Set by hand: React 18 and the version inside Next.js disagree on how to write `inert`.
+  const full = useRef<HTMLDivElement>(null)
+  const small = useRef<HTMLDivElement>(null)
+  useEffect(() => { full.current?.toggleAttribute('inert', folded); small.current?.toggleAttribute('inert', !folded) }, [folded])
   const root = pathname.split('/')[1] ?? ''
   const active = root === '' ? 'home' : root === 'categories' || root === 'all' || departments.some((item) => item.key === root) ? 'categories' : ['search', 'cart', 'account'].includes(root) ? root : null
   const items = [
@@ -137,8 +138,8 @@ export function BottomBar() {
     { value: 'account', label: t("Account"), icon: <UserRound />, href: '/account' },
   ]
   return <nav className={`s-bottom ${folded ? 'is-folded' : ''}`} aria-label={t("Mobile navigation")}>
-    <div className="s-bottom-full" {...unreachable(folded)}><TabBar items={items} value={active} link={Link} aria-label={t("Mobile navigation")} /></div>
-    <div className="s-bottom-small" {...unreachable(!folded)}><Button icon={<House />} aria-label={t("Home")} onClick={() => router.push('/')} /><Button icon={<Search />} aria-label={t("Search")} onClick={() => router.push('/search')} /></div>
+    <div className="s-bottom-full" ref={full}><TabBar items={items} value={active} link={Link} aria-label={t("Mobile navigation")} /></div>
+    <div className="s-bottom-small" ref={small}><Button icon={<House />} aria-label={t("Home")} onClick={() => router.push('/')} /><Button icon={<Search />} aria-label={t("Search")} onClick={() => router.push('/search')} /></div>
   </nav>
 }
 

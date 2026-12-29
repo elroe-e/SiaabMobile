@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { AdminPageMark } from './admin-page-mark'
 import './admin.css'
 
 export const metadata: Metadata = {
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 }
 
 export default function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <div className="admin-root">{children}</div>
+  return <div className="admin-root"><AdminPageMark />{children}</div>
 }
