@@ -294,3 +294,4 @@ html[data-theme="dark"] .s-btn[aria-pressed="true"] svg { fill: var(--s-accent);
   .container .story-hero { min-height: 0; padding-bottom: 0; }
   .story-hero .story-art { position: static; width: 76%; margin: 26px 0 0 auto; }
 }
+@media (min-width: 681px) and (max-width: 1000px) { .story-hero .story-art { width: 40%; } }
