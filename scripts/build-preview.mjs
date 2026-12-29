@@ -20,5 +20,5 @@ await build({
   css: { postcss: at('.') },
   define: { 'process.env.NEXT_PUBLIC_SHOP_IMAGES': JSON.stringify('./shop/') },
   resolve: { alias: { 'next/link': at('src/preview/link.tsx'), 'next/navigation': at('src/preview/navigation.ts') } },
-  build: { outDir: at('dist-preview'), emptyOutDir: true, assetsInlineLimit: 0, rollupOptions: { output: { entryFileNames: 'app.js', chunkFileNames: '[name].js', assetFileNames: '[name][extname]' } } },
+  build: { outDir: at('dist-preview'), emptyOutDir: true, assetsInlineLimit: 0, rollupOptions: { output: { entryFileNames: 'app.js', assetFileNames: '[name][extname]' } } },
 })

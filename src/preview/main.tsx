@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Switch } from 'glisse'
 import 'glisse/styles.css'
@@ -9,8 +9,7 @@ import App from '../App'
 import Link from './link'
 import { navigate, usePathname } from './navigation'
 import { answer, shopData, shopProducts, showExamples, useRows } from './store'
-
-const TestAdmin = lazy(() => import('./admin'))
+import TestAdmin from './admin'
 
 /*
  * The test copy: the real shop pages on a static page of their own, with no server and no database.
@@ -59,7 +58,7 @@ function TestCopy() {
   useEffect(() => { if (path === '/admin/login') navigate('/', { replace: true }) }, [path])
   return <>
     <div className="test-bar"><span><b>Test copy.</b> <span className="test-more">{admin ? 'Changes here stay on this page and reset when you reload.' : 'The live shop is not touched.'}</span></span><Link href={admin ? '/' : '/admin/inventory'}>{admin ? 'See the shop' : 'Try the admin'}</Link><label>Examples<Switch aria-label="Example products" checked={withExamples} onCheckedChange={(on) => { setWithExamples(on); showExamples(on) }} /></label></div>
-    {admin ? <Suspense fallback={null}><TestAdmin examples={withExamples} /></Suspense> : <App initialPhones={products} initialStoreData={data} />}
+    {admin ? <TestAdmin examples={withExamples} /> : <App initialPhones={products} initialStoreData={data} />}
     {note && <div className="test-note" role="status">{note}</div>}
   </>
 }
