@@ -128,6 +128,9 @@ export function BottomBar() {
   const full = useRef<HTMLDivElement>(null)
   const small = useRef<HTMLDivElement>(null)
   useEffect(() => { full.current?.toggleAttribute('inert', folded); small.current?.toggleAttribute('inert', !folded) }, [folded])
+  // Only the bubble under the finger bends, and only while it is lifted. The bar's own glass spans the screen,
+  // and bending the page behind that made phones stutter.
+  useEffect(() => full.current?.querySelector('.lg-tab-bar-glass')?.setAttribute('data-glisse-refraction', 'off'), [])
   const root = pathname.split('/')[1] ?? ''
   const active = root === '' ? 'home' : root === 'categories' || root === 'all' || departments.some((item) => item.key === root) ? 'categories' : ['search', 'cart', 'account'].includes(root) ? root : null
   const items = [
@@ -138,7 +141,7 @@ export function BottomBar() {
     { value: 'account', label: t("Account"), icon: <UserRound />, href: '/account' },
   ]
   return <nav className={`s-bottom ${folded ? 'is-folded' : ''}`} aria-label={t("Mobile navigation")}>
-    <div className="s-bottom-full" ref={full}><TabBar items={items} value={active} link={Link} aria-label={t("Mobile navigation")} /></div>
+    <div className="s-bottom-full" ref={full}><TabBar items={items} value={active} link={Link} aria-label={t("Mobile navigation")} data-glisse-refraction="on" /></div>
     <div className="s-bottom-small" ref={small}><Button icon={<House />} aria-label={t("Home")} onClick={() => router.push('/')} /><Button icon={<Search />} aria-label={t("Search")} onClick={() => router.push('/search')} /></div>
   </nav>
 }
