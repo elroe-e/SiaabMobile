@@ -10,11 +10,13 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "start": "next start",
+    "build:preview": "node scripts/build-preview.mjs",
     "specs:library": "node scripts/fetch-wiki-phones.mjs && rolldown scripts/build-spec-library.ts --platform node --format esm --file .cache/build-spec-library.mjs --log-level warn && node .cache/build-spec-library.mjs",
     "package:cpanel": "node --env-file-if-exists=.env.local scripts/package-cpanel.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.3",
+    "glisse": "^1.0.2",
     "lucide-react": "^1.61.0",
     "next": "^15.5.28",
     "pg": "^8.23.1",

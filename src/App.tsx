@@ -1,36 +1,50 @@
 'use client'
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, CalendarCheck, Check, LayoutGrid, ChevronDown, CircleHelp,
-  Clock3, CreditCard, MapPin, MessageCircle, PackageCheck, PhoneCall, Search, ShieldCheck, Smartphone,
+  ArrowLeft, ArrowRight, ArrowUpRight, CalendarCheck, Check, CircleHelp,
+  Clock3, CreditCard, MessageCircle, PackageCheck, PhoneCall, GitCompare, ShieldCheck, Smartphone,
   Sparkles, X,
 } from 'lucide-react'
 import { phones, placeholderImages } from './data/phones'
-import { defaultFilters, filterPhones, type CatalogFilters } from './lib/filters'
 import { estimateTradeIn } from './lib/tradeIn'
-import { formatPrice, formatStorage, fullPhoneName, openingHoursForSearch } from './lib/format'
+import { formatPrice, formatStorage, fullPhoneName } from './lib/format'
 import { createWhatsAppUrl, phoneOrderMessage, tradeInMessage } from './lib/whatsapp'
 import { visibleColors } from './lib/colors'
 import { brandLogo, brandSummary } from './lib/brandLogos'
-import { HeroCarousel, newestPhones } from './components/HeroCarousel'
 import { productAssurances } from './data/assurances'
+import { categories, categoryOf, isCategory, isDeal, productPath } from './lib/categories'
+import { CatalogPage } from './shop/catalog'
+import { CategoriesPage, HomePage } from './shop/home'
+import { AccountPage, CartPage, ComparePage, HelpPage, SavedPage } from './shop/pages'
+import { AddToCart, PageHead, ProductGrid, SaveButton, useMoney } from './shop/parts'
+import { BottomBar, ShopFooter, TopBar } from './shop/shell'
+import { PhoneContext, ShopProvider, useProducts, useShop } from './shop/state'
 import { useSpecMode } from './hooks/useSpecMode'
-import { useDebounce } from './hooks/useDebounce'
 import type { TradeInAnswers, TradeInEstimate, UpcomingPhone } from './types'
 import type { Phone } from './types'
-import { AdvancedSpecs, FloatingCall, telLink, Footer, Header, ShareButton, KeySpecs, PhoneCard, SectionHeading, SpecSwitcher, StockBadge, TrustStrip } from './components/Storefront'
+import { AdvancedSpecs, FloatingCall, telLink, ShareButton, KeySpecs, SpecSwitcher, StockBadge } from './components/Storefront'
 import { defaultStoreData, StoreDataProvider, useStoreData, type StoreData } from './context/StoreDataContext'
 import { LanguageProvider, useT } from './i18n'
 import type { Language } from './i18n/language'
 
-const PhoneContext = createContext<Phone[]>(phones)
-const usePhoneData = () => useContext(PhoneContext)
+const usePhoneData = useProducts
+
+const pageTitles: Record<string, string> = {
+  '': 'Find your next phone', ...Object.fromEntries(categories.map((item) => [item.key, item.title])), categories: 'Categories', all: 'All products', deals: 'Deals', new: 'New arrivals', search: 'Search',
+  cart: 'Your cart', saved: 'Saved items', account: 'Account', help: 'Help', compare: 'Compare products',
+  upcoming: 'Coming soon', 'trade-in': 'Trade in your phone', about: 'Our story', contact: 'Visit or contact us', brands: 'Shop by brand',
+}
 
 function App({ initialPhones = phones, initialStoreData = defaultStoreData, initialLang = 'en', offline = false }: { initialPhones?: Phone[]; initialStoreData?: StoreData; initialLang?: Language; offline?: boolean }) {
-  return <LanguageProvider initialLang={initialLang}><StoreDataProvider value={initialStoreData}><StorefrontApp initialPhones={initialPhones} offline={offline} /></StoreDataProvider></LanguageProvider>
+  return <LanguageProvider initialLang={initialLang}><StoreDataProvider value={initialStoreData}><ShopProvider><StorefrontApp initialPhones={initialPhones} offline={offline} /></ShopProvider></StoreDataProvider></LanguageProvider>
+}
+
+function Toast() {
+  const { toast } = useShop()
+  return <div className="s-toast" role="status">{toast}</div>
 }
 
 function StorefrontApp({ initialPhones, offline }: { initialPhones: Phone[]; offline: boolean }) {
@@ -39,20 +53,10 @@ function StorefrontApp({ initialPhones, offline }: { initialPhones: Phone[]; off
   const { shop } = useStoreData()
   const pathname = usePathname()
   useEffect(() => {
-    const titles: Record<string, string> = {
-      '/': 'Find your next phone | Siaab Mobile',
-      '/phones': 'Shop phones | Siaab Mobile',
-      '/upcoming': 'Coming soon | Siaab Mobile',
-      '/trade-in': 'Trade in your phone | Siaab Mobile',
-      '/about': 'Our story | Siaab Mobile',
-      '/contact': 'Visit or contact us | Siaab Mobile',
-      '/brands': 'Shop by brand | Siaab Mobile',
-    }
-    const slug = pathname.startsWith('/phones/') ? pathname.split('/').at(-1) : undefined
-    const currentPhone = phoneData.find((phone) => phone.slug === slug)
+    const currentPhone = phoneData.find((phone) => productPath(phone) === pathname)
     document.title = currentPhone
       ? `${fullPhoneName(currentPhone.brand, currentPhone.model)} | Siaab Mobile`
-      : titles[pathname] ?? 'Page not found | Siaab Mobile'
+      : `${pageTitles[pathname.slice(1)] ?? 'Page not found'} | Siaab Mobile`
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')
     if (description) description.content = currentPhone
       ? `${fullPhoneName(currentPhone.brand, currentPhone.model)}: price, storage options, warranty information and full specifications at Siaab Mobile.`
@@ -65,120 +69,14 @@ function StorefrontApp({ initialPhones, offline }: { initialPhones: Phone[]; off
     }
     canonical.href = `${shop.siteUrl}${pathname}`
   }, [pathname, phoneData])
-  const page = pathname === '/' ? <Home />
-    : pathname === '/phones' ? <Catalog />
-      : pathname.startsWith('/phones/') ? <PhoneDetail />
-        : pathname === '/upcoming' ? <Upcoming />
-          : pathname === '/trade-in' ? <TradeIn />
-            : pathname === '/about' ? <About />
-              : pathname === '/contact' ? <Contact />
-                : pathname === '/brands' ? <Brands />
-                : <NotFound />
-  return <PhoneContext.Provider value={phoneData}><Header />{offline && <p className="offline-notice" role="status">{t("We can’t show our phones right now. Please call the shop on")} <a href={telLink(shop.phones[0] ?? '')}>{shop.phones[0]}</a></p>}<main id="main-content">{page}</main><Footer /><FloatingCall /></PhoneContext.Provider>
-}
-
-function Home() {
-  const t = useT()
-  const phones = usePhoneData()
-  const { shop, upcomingPhones } = useStoreData()
-  const featured = phones.slice(0, 4)
-  const brands = [...new Set(phones.map((phone) => phone.brand))]
-  const [faq, setFaq] = useState<number | null>(0)
-  const [mode, setMode] = useSpecMode()
-  const localBusinessSchema = { '@context': 'https://schema.org', '@type': ['LocalBusiness', 'Store'], name: shop.name, description: shop.tagline, telephone: shop.phones[0], email: shop.email, address: { '@type': 'PostalAddress', streetAddress: shop.address, addressLocality: 'Addis Ababa', addressCountry: 'ET' }, openingHours: openingHoursForSearch(shop.hours), url: shop.siteUrl }
-  return <div className="home-page">
-    <script type="application/ld+json">{JSON.stringify(localBusinessSchema)}</script>
-    <section className="hero-section container">
-      <div className="hero-copy"><span className="eyebrow"><span className="eyebrow-dot" /> {t("Your next phone, found")}</span>
-        <h1>{t("A good phone")}<br />{t("A")} <em>{t("great")}</em> {t("feeling")}</h1>
-        <p>{t("Find the right device, get honest advice, and make every upgrade a little easier. Right here in Addis.")}</p>
-        <div className="hero-buttons"><Link href="/phones" className="button button-primary">{t("Find your phone")} <ArrowRight size={17} /></Link><Link href="/trade-in" className="button button-outline">{t("Get trade-in value")} <ArrowUpRight size={16} /></Link><Link href="/brands" className="button button-outline">{t("Shop by brand")} <LayoutGrid size={16} /></Link></div>
-      </div>
-      <HeroCarousel phones={newestPhones(phones)} />
-    </section>
-    <div className="container"><TrustStrip /></div>
-    {/* A list section hides when it has nothing to show, so a new or empty shop has no bare headings. */}
-    {upcomingPhones.length > 0 && <section className="section upcoming-teaser"><div className="container"><SectionHeading eyebrow="On the horizon" title={t("A little something to look forward to")} text="See what’s coming next. Dates and details are unconfirmed." link="Explore upcoming" to="/upcoming" />
-      <div className="upcoming-mini-grid">{upcomingPhones.slice(0, 3).map((item) => <Link href="/upcoming" className="upcoming-mini" key={item.id}><img src={item.image} alt="" loading="lazy" /><div><span className="eyebrow">{item.expectedDate} {t("· Coming soon")}</span><h3>{fullPhoneName(item.brand, item.model)}</h3><p>{item.teaser}</p></div><ArrowUpRight size={17} /></Link>)}</div></div></section>}
-    {featured.length > 0 && <section className="section container featured-section"><SectionHeading eyebrow="A few good picks" title={t("Popular right now")} text="In stock at the shop now, priced in birr" link="View all phones" to="/phones" /><div className="home-spec-control"><span>{t("See specs in")}</span><SpecSwitcher mode={mode} onChange={setMode} /></div><div className="phone-grid">{featured.map((phone) => <PhoneCard key={phone.id} phone={phone} mode={mode} />)}</div></section>}
-    <section className="trade-banner container"><div className="trade-banner-icon"><Smartphone size={25} /></div><div><span className="eyebrow">{t("Your old phone has a next chapter")}</span><h2>{t("Make your old phone part of your new one")}</h2><p>{t("Tell us a little about your device and get an instant estimate. Final value is confirmed in store.")}</p></div><Link href="/trade-in" className="button button-dark">{t("Get my estimate")} <ArrowRight size={17} /></Link></section>
-    {brands.length > 0 && <section className="section container brand-section"><div className="brand-row-heading"><span className="eyebrow">{t("Brands we stock")}</span><h2>{t("Find your favorite")}</h2></div><div className="brand-row">{brands.map((brand) => {
-      const logo = brandLogo(brand)
-      return <Link href={`/phones?brand=${encodeURIComponent(brand)}`} key={brand}>{logo && <svg viewBox="0 0 24 24" aria-hidden="true"><path d={logo.path} /></svg>}{brand}</Link>
-    })}</div></section>}
-    <section className="section faq-section"><div className="container faq-layout"><div><span className="eyebrow">{t("The important bits")}</span><h2>{t("Good questions")}<br />{t("Straight answers")}</h2><p>{t("Still unsure? Call us, message us or visit us in store.")}</p><Link className="text-link" href="/contact">{t("Ask us anything")} <ArrowUpRight size={16} /></Link></div><div className="faq-list">{[
-      ['Are your phones genuine?', 'Yes. We carefully source our phones and check each device before it reaches the shelf. Ask our team about a specific model any time.'],
-      ['Does every phone include a warranty?', 'Most new devices include a 12-month shop warranty. Refurbished devices have a clearly noted warranty period on their product page.'],
-      ['Can I trade in a phone that is not listed?', 'Absolutely. Select “Other / not listed” in the estimator and send us a few details. Our team will help with a manual quote.'],
-      ['How can I pay for my phone?', 'We do not accept online payments. Pay in person at our shop after checking your chosen phone with our team.'],
-      ['Can you deliver?', 'Call or message us to confirm current delivery options and charges for your area.'],
-    ].map(([question, answer], index) => <div className={`faq-item ${faq === index ? 'faq-open' : ''}`} key={question}><button type="button" aria-expanded={faq === index} onClick={() => setFaq(faq === index ? null : index)}><span>{t(question ?? '')}</span><ChevronDown size={18} /></button>{faq === index && <p>{t(answer ?? '')}</p>}</div>)}</div></div></section>
-    <section className="visit-strip container"><div className="visit-icon"><MapPin size={21} /></div><div><span className="eyebrow">{t("Come say hello")}</span><strong>{t("Find us in Megenagna, Addis Ababa.")}</strong><small>{shop.address}</small></div><a href={shop.mapUrl} target="_blank" rel="noreferrer" className="button button-light">{t("View on map")} <ArrowUpRight size={16} /></a></section>
-  </div>
-}
-
-const priceCeiling = (items: Phone[]) => Math.max(defaultFilters.maxPrice, Math.ceil(Math.max(0, ...items.map((item) => item.price)) / 10000) * 10000)
-
-const readFilters = (params: URLSearchParams, ceiling = defaultFilters.maxPrice): CatalogFilters => ({
-  ...defaultFilters,
-  search: params.get('q') ?? '',
-  brand: params.get('brand') ?? '',
-  storage: params.get('storage') ?? '',
-  condition: params.get('condition') ?? '',
-  availability: params.get('availability') ?? '',
-  fiveG: params.get('5g') === 'true',
-  minPrice: Number(params.get('min')) || 0,
-  maxPrice: Number(params.get('max')) || ceiling,
-  sort: params.get('sort') ?? 'popular',
-})
-
-function Catalog() {
-  const t = useT()
-  const phones = usePhoneData()
-  const router = useRouter()
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
-  const ceiling = useMemo(() => priceCeiling(phones), [phones])
-  const defaults = useMemo(() => ({ ...defaultFilters, maxPrice: ceiling }), [ceiling])
-  const [filters, setFilters] = useState(() => readFilters(searchParams, ceiling))
-  const debouncedSearch = useDebounce(filters.search, 250)
-  const [mode, setMode] = useSpecMode()
-  const [filtersOpen, setFiltersOpen] = useState(false)
-  useEffect(() => {
-    const next = readFilters(searchParams, ceiling)
-    setFilters(next)
-  }, [searchParams, ceiling])
-  const results = useMemo(() => filterPhones(phones, { ...filters, search: debouncedSearch }), [filters, debouncedSearch])
-  const update = (key: keyof CatalogFilters, value: string | number | boolean) => {
-    const next = { ...filters, [key]: value }
-    setFilters(next)
-    const params = new URLSearchParams()
-    const keys: [keyof CatalogFilters, string][] = [['search', 'q'], ['brand', 'brand'], ['storage', 'storage'], ['condition', 'condition'], ['availability', 'availability'], ['minPrice', 'min'], ['maxPrice', 'max'], ['sort', 'sort'], ['fiveG', '5g']]
-    for (const [stateKey, param] of keys) {
-      const current = next[stateKey]
-      if (current !== defaults[stateKey] && current !== '' && current !== false) params.set(param, String(current))
-    }
-    router.replace(params.size ? `${pathname}?${params.toString()}` : pathname, { scroll: false })
+  const [root = '', slug] = pathname.split('/').slice(1)
+  const pages: Record<string, ReactNode> = {
+    '': <HomePage />, categories: <CategoriesPage />, all: <CatalogPage />, deals: <CatalogPage />, new: <CatalogPage />, search: <CatalogPage />,
+    cart: <CartPage />, saved: <SavedPage />, account: <AccountPage />, help: <HelpPage />, compare: <ComparePage />,
+    upcoming: <Upcoming />, 'trade-in': <TradeIn />, about: <About />, contact: <Contact />, brands: <Brands />,
   }
-  const clear = () => { setFilters(defaults); router.replace(pathname, { scroll: false }) }
-  const brands = [...new Set(phones.map((phone) => phone.brand))]
-  const filterPanel = <div className="filter-panel">
-    <div className="filter-panel-head"><strong>{t("Refine your search")}</strong><button type="button" className="text-button" onClick={clear}>{t("Clear all")}</button></div>
-    <label className="field-label">{t("Brand")}<select value={filters.brand} onChange={(event) => update('brand', event.target.value)}><option value="">{t("All brands")}</option>{brands.map((brand) => <option key={brand}>{brand}</option>)}</select></label>
-    <label className="field-label">{t("Storage")}<select value={filters.storage} onChange={(event) => update('storage', event.target.value)}><option value="">{t("Any storage")}</option><option value="128">{t("128 GB or more")}</option><option value="256">{t("256 GB or more")}</option><option value="512">{t("512 GB or more")}</option></select></label>
-    <div className="filter-group"><span className="field-label">{t("Price range")}</span><div className="price-range-labels"><span>{t("Br")} {filters.minPrice.toLocaleString()}</span><span>{t("Br")} {filters.maxPrice.toLocaleString()}</span></div><input aria-label={t("Maximum price")} type="range" min="0" max={ceiling} step="5000" value={filters.maxPrice} onChange={(event) => update('maxPrice', Number(event.target.value))} /></div>
-    <label className="field-label">{t("Condition")}<select value={filters.condition} onChange={(event) => update('condition', event.target.value)}><option value="">{t("Any condition")}</option><option value="new">{t("New")}</option><option value="refurbished">{t("Refurbished")}</option></select></label>
-    <label className="field-label">{t("Availability")}<select value={filters.availability} onChange={(event) => update('availability', event.target.value)}><option value="">{t("All phones")}</option><option value="in_stock">{t("In stock")}</option><option value="low_stock">{t("Few left")}</option><option value="out_of_stock">{t("Sold out")}</option></select></label>
-    <label className="checkbox-line"><input type="checkbox" checked={filters.fiveG} onChange={(event) => update('fiveG', event.target.checked)} /> {t("5G capable")}</label>
-  </div>
-  return <div className="container page-container catalog-page">
-    <div className="page-intro"><div><span className="eyebrow">{t("The phone edit")}</span><h1>{t("Find the one")}</h1><p>{t("Explore trusted picks, compare the details, and find a fit for the way you live.")}</p></div><div className="page-intro-note"><ShieldCheck size={18} /><span>{t("Every phone, backed by")}<br /><strong>{t("real local support.")}</strong></span></div></div>
-    <div className="catalog-toolbar"><label className="search-field"><Search size={18} /><span className="sr-only">{t("Search by brand or model")}</span><input value={filters.search} onChange={(event) => update('search', event.target.value)} placeholder={t("Search a brand or model")} /></label><div className="catalog-toolbar-actions"><button className="button button-light filter-open" type="button" onClick={() => setFiltersOpen(true)}>{t("Filters")} <span className="filter-count">{Number(Boolean(filters.brand)) + Number(Boolean(filters.condition)) + Number(filters.fiveG)}</span></button><label className="sort-select"><span className="sr-only">{t("Sort phones")}</span><select value={filters.sort} onChange={(event) => update('sort', event.target.value)}><option value="popular">{t("Most popular")}</option><option value="price-asc">{t("Price: low to high")}</option><option value="price-desc">{t("Price: high to low")}</option><option value="newest">{t("Newest added")}</option></select></label></div></div>
-    <div className="catalog-layout"><aside className="catalog-sidebar">{filterPanel}</aside><div className="catalog-results"><div className="brand-chips" role="group" aria-label={t("Filter by brand")}><button type="button" className={!filters.brand ? 'active' : ''} aria-pressed={!filters.brand} onClick={() => update('brand', '')}>{t("All")}</button>{brands.map((brand) => <button key={brand} type="button" className={filters.brand === brand ? 'active' : ''} aria-pressed={filters.brand === brand} onClick={() => update('brand', filters.brand === brand ? '' : brand)}>{brand}</button>)}</div><div className="results-heading"><span><strong>{results.length}</strong> {t("phones for you")}</span><div className="spec-mode-control"><span>{t("Specs:")}</span><SpecSwitcher mode={mode} onChange={setMode} /></div></div>
-      {results.length ? <><h2 className="sr-only">{t("Phones")}</h2><div className="phone-grid">{results.map((phone) => <PhoneCard key={phone.id} phone={phone} mode={mode} />)}</div></> : <div className="empty-state"><span className="empty-icon"><Search size={23} /></span><h2>{t("No phones found. Yet")}</h2><p>{t("Try another search or clear a filter to see more of our collection.")}</p><button type="button" onClick={clear} className="button button-primary">{t("Clear filters")}</button></div>}
-    </div></div>
-    {filtersOpen && <div className="sheet-backdrop" onClick={() => setFiltersOpen(false)}><div className="mobile-filter-sheet" onClick={(event) => event.stopPropagation()}><div className="sheet-handle" /><div className="sheet-title"><h2>{t("Filters")}</h2><button type="button" onClick={() => setFiltersOpen(false)} aria-label={t("Close filters")}><X /></button></div>{filterPanel}<button type="button" className="button button-primary sheet-apply" onClick={() => setFiltersOpen(false)}>{t("Show")} {results.length} {t("phones")}</button></div></div>}
-  </div>
+  const page = isCategory(root) ? slug ? <PhoneDetail key={slug} /> : <CatalogPage /> : slug ? <NotFound /> : pages[root] ?? <NotFound />
+  return <PhoneContext.Provider value={phoneData}><TopBar />{offline && <p className="offline-notice" role="status">{t("We can’t show our phones right now. Please call the shop on")} <a href={telLink(shop.phones[0] ?? '')}>{shop.phones[0]}</a></p>}<main id="main-content">{page}</main><ShopFooter /><FloatingCall /><BottomBar /><Toast /></PhoneContext.Provider>
 }
 
 function PhoneDetail() {
@@ -187,7 +85,8 @@ function PhoneDetail() {
   const { shop } = useStoreData()
   const pathname = usePathname()
   const slug = pathname.split('/').at(-1)
-  const phone = phones.find((item) => item.slug === slug)
+  const phone = phones.find((item) => item.slug === slug && productPath(item) === pathname)
+  const money = useMoney()
   const [mode, setMode] = useSpecMode()
   const [storage, setStorage] = useState(phone?.storageOptions[0]?.gb ?? 128)
   const [gallery, setGallery] = useState(0)
@@ -232,23 +131,36 @@ function PhoneDetail() {
     ? `Hello ${shop.name}, please let me know when ${fullPhoneName(phone.brand, phone.model)} is back in stock.`
     : phoneOrderMessage(`${fullPhoneName(phone.brand, phone.model)}`, formatStorage(selected.gb), formatPrice(selected.price), `${shop.siteUrl}${pathname}`, shop.name)
   const orderUrl = createWhatsAppUrl(orderMessage, shop.whatsapp[0])
-  const similar = phones.filter((item) => item.id !== phone.id && (item.brand === phone.brand || Math.abs(item.price - phone.price) < 16000)).slice(0, 4)
+  const similar = phones.filter((item) => item.id !== phone.id && categoryOf(item) === categoryOf(phone))
+    .sort((a, b) => Number(b.brand === phone.brand) - Number(a.brand === phone.brand) || Math.abs(a.price - phone.price) - Math.abs(b.price - phone.price)).slice(0, 4)
+  const name = fullPhoneName(phone.brand, phone.model)
+  const category = categories.find((item) => item.key === categoryOf(phone))!
+  const hasStorage = phone.storageOptions.some((option) => option.gb > 0)
+  const step = (by: number) => setGallery((current) => (current + by + phone.images.length) % phone.images.length)
+  const saving = isDeal(phone) && selected.price === phone.price ? phone.oldPrice! - phone.price : 0
   const productSchema = { '@context': 'https://schema.org', '@type': 'Product', name: `${fullPhoneName(phone.brand, phone.model)}`, description: `${fullPhoneName(phone.brand, phone.model)} available at Siaab Mobile in Addis Ababa.`, brand: { '@type': 'Brand', name: phone.brand }, offers: { '@type': 'Offer', priceCurrency: 'ETB', price: selected.price, availability: phone.stock === 'out_of_stock' ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock' } }
-  return <div className="container page-container detail-page">
+  return <div className="s-wrap s-page">
     <script type="application/ld+json">{JSON.stringify(productSchema)}</script>
-    <nav className="breadcrumbs" aria-label={t("Breadcrumb")}><Link href="/">{t("Home")}</Link><span>/</span><Link href="/phones">{t("Phones")}</Link><span>/</span><span>{fullPhoneName(phone.brand, phone.model)}</span></nav>
-    <div className="detail-layout"><div className="gallery-column"><button className="gallery-main" type="button" onClick={() => setZoom(true)} onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientX ?? null }} onTouchEnd={(event) => { const end = event.changedTouches[0]?.clientX; if (touchStart.current !== null && end !== undefined && Math.abs(end - touchStart.current) > 45) setGallery((current) => (current + (end < touchStart.current! ? 1 : phone.images.length - 1)) % phone.images.length); touchStart.current = null }} aria-label={`${t("Click to zoom")}. ${t("Enlarge phone photo; swipe to change photos")}`}><img src={phone.images[gallery]} alt={`${fullPhoneName(phone.brand, phone.model)}, view ${gallery + 1}`} /><span className="zoom-hint">{t("Click to zoom")} <ArrowUpRight size={14} /></span></button><div className="gallery-thumbnails">{phone.images.map((image, index) => <button key={image} className={gallery === index ? 'selected' : ''} type="button" onClick={() => setGallery(index)} aria-label={`Show photo ${index + 1}`} aria-pressed={gallery === index}><img src={image} alt="" /></button>)}</div></div>
-      <div className="detail-info"><span className="eyebrow">{phone.brand.toUpperCase()} · {phone.condition === 'new' ? t("Brand new") : t("Refurbished")}</span><h1>{phone.model}</h1><div className="detail-badges">{phone.badges.map((badge) => <span key={badge} className="pill">{badge}</span>)}<StockBadge stock={phone.stock} count={phone.stockCount} /></div><div className="detail-price"><strong>{formatPrice(selected.price)}</strong>{phone.oldPrice && <del>{formatPrice(phone.oldPrice)}</del>}<span>{t("Price confirmed in store")}</span></div><ul className="assurance-list">{productAssurances.map((line) => <li key={line}><Check size={15} />{line}</li>)}</ul>
+    <PageHead title={name} crumb={{ label: t(category.label), to: `/${category.key}` }} />
+    <div className="s-detail">
+      <section className="s-gallery" aria-label={t("Product photos")}>
+        <button className="s-gallery-photo" type="button" onClick={() => setZoom(true)} onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientX ?? null }} onTouchEnd={(event) => { const end = event.changedTouches[0]?.clientX; if (touchStart.current !== null && end !== undefined && Math.abs(end - touchStart.current) > 45) step(end < touchStart.current ? 1 : -1); touchStart.current = null }} aria-label={t("Enlarge phone photo; swipe to change photos")}><img src={phone.images[gallery]} alt={`${name}, ${gallery + 1} / ${phone.images.length}`} />{phone.example && <span className="s-example">{t("Example")}</span>}</button>
+        {phone.images.length > 1 && <><button type="button" className="s-gallery-step" onClick={() => step(-1)} aria-label={t("Previous image")}><ArrowLeft size={19} /></button><button type="button" className="s-gallery-step is-next" onClick={() => step(1)} aria-label={t("Next image")}><ArrowRight size={19} /></button><p aria-hidden="true">{gallery + 1} / {phone.images.length}</p></>}
+      </section>
+      <div className="s-panel s-buy">
+        <div className="detail-badges">{phone.badges.map((badge) => <span key={badge} className="pill">{badge}</span>)}<span className="pill">{phone.condition === 'new' ? t("Brand new") : t("Refurbished")}</span><StockBadge stock={phone.stock} count={phone.stockCount} /></div>
+        <p className="s-price s-price-large"><span>{money(selected.price)}</span>{saving > 0 && <><del>{money(phone.oldPrice!)}</del><span className="s-badge">{t("Save")} {money(saving)}</span></>}</p>
+        {phone.tagline && <p>{phone.tagline}</p>}
+        {hasStorage && <fieldset><legend>{t("Storage")}</legend><div className="s-options">{phone.storageOptions.map((option) => <button key={option.gb} type="button" onClick={() => setStorage(option.gb)} aria-pressed={storage === option.gb}>{formatStorage(option.gb)}<small>{money(option.price)}</small></button>)}</div></fieldset>}
         {visibleColors(phone.colors).length > 0 && <div className="detail-option"><div className="option-heading"><strong>{t("Available colors")}</strong></div><ul className="color-list">{visibleColors(phone.colors).map((item) => <li key={item.name}><span className="color-dot" style={{ '--swatch': item.hex } as CSSProperties} aria-hidden="true" />{item.name}</li>)}</ul></div>}
-        <div className="detail-option"><div className="option-heading"><strong>{t("Storage")}</strong><span>{t("Choose capacity")}</span></div><div className="storage-options">{phone.storageOptions.map((option) => <button key={option.gb} className={`storage-option ${storage === option.gb ? 'selected' : ''}`} type="button" onClick={() => setStorage(option.gb)} aria-pressed={storage === option.gb}><span>{formatStorage(option.gb)}</span><strong>{formatPrice(option.price)}</strong></button>)}</div></div>
-        <div className="detail-warranty"><ShieldCheck size={18} /><span><strong>{phone.warrantyMonths}{t("-month warranty")}</strong><small>{t("Included with your purchase")}</small></span><Check size={16} /></div>
-        <div className="detail-actions"><a href={orderUrl} target="_blank" rel="noreferrer" className={`button button-whatsapp button-large ${phone.stock === 'out_of_stock' ? 'button-disabled' : ''}`}><MessageCircle size={18} />{phone.stock === 'out_of_stock' ? t("Ask when it’s back") : t("Order on WhatsApp")}</a><a href={telLink(shop.phones[0] ?? '')} className="button button-outline button-large"><PhoneCall size={17} />{t("Call the shop")}</a><ShareButton title={fullPhoneName(phone.brand, phone.model)} url={`${shop.siteUrl}${pathname}`} /></div>
-        <Link className="detail-trade-link" href={`/trade-in?target=${phone.slug}`}><Smartphone size={17} />{t("Trade in your old phone toward this one")} <ArrowRight size={16} /></Link>
-        <p className="detail-small-note"><ShieldCheck size={14} /> {t("No online payment. Confirm availability with our team.")}</p>
-      </div></div>
-    <section className="detail-specs-section"><div className="spec-heading-row"><div><span className="eyebrow">{t("Get to know it")}</span><h2>{t("All the details")}</h2>{hasAdvanced && <p>{t("Pick the level of detail that’s right for you.")}</p>}</div>{hasAdvanced && <SpecSwitcher mode={mode} onChange={setMode} />}</div>{mode === 'simple' || !hasAdvanced ? <div className="detail-simple-specs"><KeySpecs phone={phone} mode="simple" /></div> : <AdvancedSpecs phone={phone} />}</section>
-    {similar.length > 0 && <section className="section similar-section"><SectionHeading eyebrow="You might also like" title={t("A few close contenders")} /><div className="phone-grid">{similar.map((item) => <PhoneCard key={item.id} phone={item} mode={mode} />)}</div></section>}
-    <div className="mobile-sticky-order"><div><span>{formatPrice(selected.price)}</span><small>{phone.model}</small></div><div className="mobile-sticky-actions"><a href={telLink(shop.phones[0] ?? '')} className="button button-call" aria-label={t("Call the shop")}><PhoneCall size={17} /></a><a href={orderUrl} target="_blank" rel="noreferrer" className="button button-whatsapp"><MessageCircle size={17} />{t("WhatsApp")}</a></div></div>
+        <div className="s-buy-actions"><AddToCart product={phone} gb={selected.gb} /><a href={orderUrl} target="_blank" rel="noreferrer" className="s-btn s-btn-quiet"><MessageCircle size={17} />{phone.stock === 'out_of_stock' ? t("Ask when it’s back") : t("Order on WhatsApp")}</a><a href={telLink(shop.phones[0] ?? '')} className="s-btn s-btn-quiet"><PhoneCall size={16} />{t("Call the shop")}</a><SaveButton product={phone} label /><Link href={`/compare?a=${phone.slug}`} className="s-btn s-btn-quiet"><GitCompare size={16} />{t("Compare")}</Link><ShareButton title={name} url={`${shop.siteUrl}${pathname}`} /></div>
+        {phone.condition === 'new' && !phone.example && categoryOf(phone) === 'phones' && <ul className="assurance-list">{productAssurances.map((line) => <li key={line}><Check size={15} />{line}</li>)}</ul>}
+        {phone.warrantyMonths > 0 && <p className="s-note"><ShieldCheck size={16} /> {phone.warrantyMonths}{t("-month warranty")}. {t("Price confirmed in store")}.</p>}
+        {categoryOf(phone) === 'phones' && <p className="s-note"><Smartphone size={16} /> <Link href={`/trade-in?target=${phone.slug}`}>{t("Trade in your old phone toward this one")}</Link></p>}
+      </div>
+    </div>
+    <section className="s-panel s-specs"><div className="spec-heading-row"><h2>{t("Product details")}</h2>{hasAdvanced && <SpecSwitcher mode={mode} onChange={setMode} />}</div>{mode === 'simple' || !hasAdvanced ? <><KeySpecs phone={phone} mode="simple" />{phone.configuration && <p>{phone.configuration}</p>}</> : <AdvancedSpecs phone={phone} />}</section>
+    {similar.length > 0 && <section className="s-similar"><h2>{t("You may also like")}</h2><ProductGrid products={similar} /></section>}
     {zoom && <div className="zoom-overlay" role="dialog" aria-modal="true" aria-label={`${phone.model} image viewer`} onClick={() => setZoom(false)} onTouchStart={(event) => { zoomTouch.current = event.touches[0]?.clientX ?? null }} onTouchEnd={(event) => { const start = zoomTouch.current; const end = event.changedTouches[0]?.clientX; zoomTouch.current = null; if (start === null || end === undefined || Math.abs(end - start) < 40) return; setGallery((current) => (current + (end < start ? 1 : phone.images.length - 1)) % phone.images.length) }}><button className="zoom-close" aria-label={t("Close image viewer")} onClick={() => setZoom(false)}><X /></button><button className="zoom-arrow zoom-prev" aria-label={t("Previous image")} onClick={(event) => { event.stopPropagation(); setGallery((gallery + phone.images.length - 1) % phone.images.length) }}><ArrowLeft /></button><img src={phone.images[gallery]} alt={`${fullPhoneName(phone.brand, phone.model)}`} onClick={(event) => event.stopPropagation()} /><button className="zoom-arrow zoom-next" aria-label={t("Next image")} onClick={(event) => { event.stopPropagation(); setGallery((gallery + 1) % phone.images.length) }}><ArrowRight /></button>{phone.images.length > 1 && <div className="zoom-dots" aria-hidden="true">{phone.images.map((image, index) => <span key={image} className={index === gallery ? 'active' : ''} />)}</div>}</div>}
   </div>
 }
@@ -497,10 +409,10 @@ function Brands() {
     <h2 className="sr-only">{t("Brands")}</h2>
     {brands.length ? <ul className="brand-grid" aria-label={t("Brands")}>{brands.map(({ brand, count }) => {
       const logo = brandLogo(brand)
-      return <li key={brand}><Link href={`/phones?brand=${encodeURIComponent(brand)}`} className="brand-tile">
+      return <li key={brand}><Link href={`/all?brand=${encodeURIComponent(brand)}`} className="brand-tile">
         <span className="brand-tile-logo" aria-hidden="true">{logo ? <svg viewBox="0 0 24 24" role="presentation"><path d={logo.path} fill={logo.color} /></svg> : <span className="brand-tile-letter">{brand.charAt(0).toUpperCase()}</span>}</span>
         <strong>{brand}</strong>
-        <small>{count} {t(count === 1 ? 'phone' : 'phones')}</small>
+        <small>{count} {t(count === 1 ? 'item' : 'items')}</small>
       </Link></li>
     })}</ul> : <div className="empty-state"><h2>{t("No phones found. Yet")}</h2><Link href="/phones" className="button button-primary">{t("All phones")}</Link></div>}
   </div>

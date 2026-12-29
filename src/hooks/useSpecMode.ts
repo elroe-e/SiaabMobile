@@ -6,11 +6,12 @@ export function useSpecMode() {
   const [mode, setMode] = useState<SpecMode>('simple')
   const [storageLoaded, setStorageLoaded] = useState(false)
   useEffect(() => {
-    setMode(window.localStorage.getItem(key) === 'advanced' ? 'advanced' : 'simple')
+    try { setMode(window.localStorage.getItem(key) === 'advanced' ? 'advanced' : 'simple') } catch { /* storage blocked */ }
     setStorageLoaded(true)
   }, [])
   useEffect(() => {
-    if (storageLoaded) window.localStorage.setItem(key, mode)
+    if (!storageLoaded) return
+    try { window.localStorage.setItem(key, mode) } catch { /* storage blocked: lasts until the page closes */ }
   }, [mode, storageLoaded])
   return [mode, setMode] as const
 }

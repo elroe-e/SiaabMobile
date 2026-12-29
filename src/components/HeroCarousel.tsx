@@ -5,7 +5,9 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent } from 'react'
 import { useT } from '../i18n'
-import { formatPrice, fullPhoneName } from '../lib/format'
+import { fullPhoneName } from '../lib/format'
+import { productPath } from '../lib/categories'
+import { useMoney } from '../shop/parts'
 import type { Phone } from '../types'
 
 const AUTOPLAY_MS = 5000
@@ -26,6 +28,7 @@ export const deckDepth = (index: number, active: number, count: number) => (inde
 /** The newest phones as a hand-held deck: swipe the top card away and it tucks in at the back. */
 export function HeroCarousel({ phones }: { phones: Phone[] }) {
   const t = useT()
+  const money = useMoney()
   const count = phones.length
   const [active, setActive] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -89,7 +92,7 @@ export function HeroCarousel({ phones }: { phones: Phone[] }) {
           zIndex: count - depth,
           ...(top && (thrown || dragX) ? { transform: thrown ? `translateX(${thrown * 115}%) rotate(${thrown * 14}deg)` : `translateX(${dragX}px) rotate(${dragX / 18}deg)` } : {}),
         } as CSSProperties
-        return <Link key={phone.id} href={`/phones/${phone.slug}`} draggable={false}
+        return <Link key={phone.id} href={productPath(phone)} draggable={false}
           className={`hero-slide${top ? ' is-top' : ''}${top && dragX && !thrown ? ' is-dragging' : ''}${depth > VISIBLE_BEHIND ? ' is-hidden' : ''}`}
           style={style} tabIndex={top ? 0 : -1} aria-hidden={!top}
           aria-roledescription="slide" aria-label={`${index + 1} / ${count}: ${fullPhoneName(phone.brand, phone.model)}`}
@@ -98,9 +101,9 @@ export function HeroCarousel({ phones }: { phones: Phone[] }) {
           onClick={(event) => { if (dragged.current || !top) event.preventDefault(); dragged.current = false }}>
           <img src={phone.images[0]} alt={fullPhoneName(phone.brand, phone.model)} loading={depth <= VISIBLE_BEHIND ? 'eager' : 'lazy'} draggable={false} />
           <span className="hero-slide-info">
-            <small>{t("New arrival")} · {phone.brand}</small>
+            <small>{phone.example ? t("Example") : t("New arrival")} · {phone.brand}</small>
             <strong>{fullPhoneName(phone.brand, phone.model)}</strong>
-            <span>{formatPrice(phone.price)}</span>
+            <span>{money(phone.price)}</span>
           </span>
         </Link>
       })}

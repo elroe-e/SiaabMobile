@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import { cookies } from 'next/headers'
 import { LANGUAGE_COOKIE, parseLanguage } from '../../src/i18n/language'
+import { categories, isCategory, productPath } from '../../src/lib/categories'
 import { fullPhoneName } from '../../src/lib/format'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
@@ -14,10 +15,10 @@ export const dynamic = 'force-dynamic'
 export async function generateMetadata({ params }: { params: Promise<{ slug?: string[] }> }): Promise<Metadata> {
   const { slug = [] } = await params
   const alternates = { canonical: `/${slug.join('/')}` }
-  if (slug[0] === 'phones' && slug[1]) {
+  if (isCategory(slug[0]) && slug[1]) {
     let catalog: Phone[] = []
     try { catalog = await getPublicCatalog() } catch (error) { console.error('Could not load dynamic metadata from the shop database.', error) }
-    const phone = catalog.find((item) => item.slug === slug[1])
+    const phone = catalog.find((item) => productPath(item) === `/${slug.join('/')}`)
     // A phone without a photo carries inline SVG art, which chat apps cannot draw, so it shares the shop picture.
     if (phone) return {
       title: `${fullPhoneName(phone.brand, phone.model)}`,
@@ -28,7 +29,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug?: st
   }
   const titles: Record<string, string> = {
     '': 'Find your next phone',
-    phones: 'Shop phones',
+    ...Object.fromEntries(categories.map((item) => [item.key, item.title])),
+    categories: 'Categories',
+    all: 'All products',
+    deals: 'Deals',
+    new: 'New arrivals',
+    search: 'Search',
+    cart: 'Your cart',
+    saved: 'Saved items',
+    account: 'Account',
+    help: 'Help',
+    compare: 'Compare products',
     upcoming: 'Upcoming phones',
     'trade-in': 'Trade in your phone',
     about: 'Our story',
@@ -42,14 +53,14 @@ function LoadingStorefront() {
   return <main className="container page-container" aria-busy="true"><p>Loading Siaab Mobile…</p></main>
 }
 
-const knownPages = new Set(['', 'phones', 'upcoming', 'trade-in', 'about', 'contact', 'brands'])
+const knownPages = new Set(['', ...categories.map((item) => item.key), 'categories', 'all', 'deals', 'new', 'search', 'cart', 'saved', 'account', 'help', 'compare', 'upcoming', 'trade-in', 'about', 'contact', 'brands'])
 
 export default async function StorefrontPage({ params }: { params: Promise<{ slug?: string[] }> }) {
   const { slug = [] } = await params
   const initialLang = parseLanguage((await cookies()).get(LANGUAGE_COOKIE)?.value)
   const { catalog, storeData, offline } = await loadStorefront()
   const path = slug.join('/')
-  const isPhonePage = slug[0] === 'phones' && slug.length === 2 && catalog.some((item) => item.slug === slug[1])
+  const isPhonePage = catalog.some((item) => productPath(item) === `/${path}`)
   if (!knownPages.has(path) && !isPhonePage) notFound()
   return <Suspense fallback={<LoadingStorefront />}><App initialPhones={catalog} initialLang={initialLang} initialStoreData={storeData} offline={offline} /></Suspense>
 }

@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { DM_Sans, Manrope, Noto_Sans_Ethiopic } from 'next/font/google'
 import { LANGUAGE_COOKIE, parseLanguage } from '../src/i18n/language'
 import { THEME_COOKIE, parseTheme, themeBootScript } from '../src/lib/theme'
+import 'glisse/styles.css'
 import './globals.css'
 
 const dmSans = DM_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700'], display: 'swap', variable: '--font-dm-sans' })
