@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Button, Sheet, TabBar } from 'glisse'
+import { Sheet, TabBar } from 'glisse'
 import { Heart, House, LayoutGrid, MapPin, Menu, Moon, PhoneCall, Search, ShoppingCart, Sun, UserRound } from '../components/icons'
 import { BrandMark } from '../components/BrandMark'
 import { telLink } from '../components/Storefront'
@@ -113,13 +113,15 @@ export function BottomBar() {
   const products = useProducts()
   const count = cartCount(cartItems(cart, products))
   const [folded, setFolded] = useState(false)
+  // The joining bounce waits for the first split, so the bar doesn't bounce as the page opens.
+  const [moved, setMoved] = useState(false)
   const anchor = useRef(0)
   useEffect(() => { setFolded(false); anchor.current = window.scrollY }, [pathname])
   useEffect(() => {
     const onScroll = () => {
       const y = Math.max(0, window.scrollY)
-      const moved = y - anchor.current
-      if (y < 55 || moved < -8) { setFolded(false); anchor.current = y } else if (moved > 8) { setFolded(true); anchor.current = y }
+      const by = y - anchor.current
+      if (y < 55 || by < -8) { setFolded(false); anchor.current = y } else if (by > 8) { setFolded(true); setMoved(true); anchor.current = y }
     }
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
@@ -140,9 +142,10 @@ export function BottomBar() {
     { value: 'cart', label: count ? <>{t("Cart")}<sup>{count}</sup></> : t("Cart"), icon: <ShoppingCart />, href: '/cart' },
     { value: 'account', label: t("Account"), icon: <UserRound />, href: '/account' },
   ]
-  return <nav className={`s-bottom ${folded ? 'is-folded' : ''}`} aria-label={t("Mobile navigation")}>
+  return <nav className={`s-bottom ${folded ? 'is-folded' : ''}`} data-moved={moved || undefined} aria-label={t("Mobile navigation")}>
+    <div className="s-pills" aria-hidden="true"><i className="s-pill-shade" /><i className="s-pill-shade" /><i /><i /></div>
     <div className="s-bottom-full" ref={full}><TabBar items={items} value={active} link={Link} aria-label={t("Mobile navigation")} data-glisse-refraction="on" /></div>
-    <div className="s-bottom-small" ref={small}><Button icon={<House />} aria-label={t("Home")} onClick={() => router.push('/')} /><Button icon={<Search />} aria-label={t("Search")} onClick={() => router.push('/search')} /></div>
+    <div className="s-bottom-small" ref={small}><button type="button" aria-label={t("Home")} onClick={() => router.push('/')}><House /></button><button type="button" aria-label={t("Search")} onClick={() => router.push('/search')}><Search /></button></div>
   </nav>
 }
 
