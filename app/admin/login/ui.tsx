@@ -53,19 +53,19 @@ export function AdminLogin({ configured }: { configured: boolean }) {
     <aside className="admin-login-aside">
       <Link href="/" className="admin-brand">
         <BrandMark />
-        <span><span className="brand-name">siaab<span>mobile</span></span><span className="admin-brand-sub">Shop panel</span></span>
+        <span><span className="brand-name">siaab <span>tech</span></span><span className="admin-brand-sub">Shop panel</span></span>
       </Link>
       <div className="admin-login-copy">
         <span className="admin-badge"><LockKeyhole size={16} /> Private workspace</span>
         <h1>Good phones.<br />Good business.</h1>
         <p>Record sales, add phones and answer customer requests</p>
       </div>
-      <div className="admin-login-foot">Siaab Mobile · Addis Ababa</div>
+      <div className="admin-login-foot">Siaab Tech · Addis Ababa</div>
     </aside>
     <section className="admin-login-main">
       <div className="admin-login-card">
         <h2>{askCode ? 'Enter your code' : 'Sign in'}</h2>
-        <p>{askCode ? 'Open your authenticator app and type the 6-digit code for Siaab Mobile.' : 'Use the email and password of your shop account'}</p>
+        <p>{askCode ? 'Open your authenticator app and type the 6-digit code for Siaab Tech.' : 'Use the email and password of your shop account'}</p>
         {askCode ? <form className="admin-login-form" onSubmit={verifyCode}>
           <label className="admin-label">6-digit code
             <span className="input-icon-wrap"><LockKeyhole size={16} /><input className="admin-input" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus value={mfaCode} onChange={(event) => setMfaCode(event.target.value)} /></span>

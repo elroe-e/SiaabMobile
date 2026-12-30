@@ -107,7 +107,7 @@ describe('catalog and WhatsApp helpers', () => {
   })
 
   it('encodes structured messages and validates the WhatsApp phone number', () => {
-    const url = createWhatsAppUrl('Hello Siaab Mobile\nGalaxy S24 | 256 GB', '+251 923 641 747')
+    const url = createWhatsAppUrl('Hello Siaab Tech\nGalaxy S24 | 256 GB', '+251 923 641 747')
     expect(url).toMatch(/^https:\/\/wa\.me\/251923641747\?text=/)
     expect(decodeURIComponent(url.split('text=')[1] ?? '')).toContain('Galaxy S24')
     expect(() => createWhatsAppUrl('Hello', '')).toThrow(/valid WhatsApp/)

@@ -45,7 +45,7 @@ export function AdminShell({ children, name, role }: { children: ReactNode; name
     <aside className="admin-sidebar">
       <Link href="/admin" className="admin-brand">
         <BrandMark />
-        <span><span className="brand-name">siaab<span>mobile</span></span><span className="admin-brand-sub">Shop panel</span></span>
+        <span><span className="brand-name">siaab <span>tech</span></span><span className="admin-brand-sub">Shop panel</span></span>
       </Link>
       {nav('admin-nav')}
       <div className="admin-sidebar-foot">
@@ -55,7 +55,7 @@ export function AdminShell({ children, name, role }: { children: ReactNode; name
     </aside>
     <main className="admin-workspace">
       <header className="admin-topbar">
-        <h1>Siaab Mobile</h1>
+        <h1>Siaab Tech</h1>
         <div className="admin-top-actions"><span className="admin-profile"><span className="admin-avatar">{(name || 'S').slice(0, 1).toUpperCase()}</span><span>{name || 'Shop team'} · {role === 'staff' ? 'seller' : role}</span></span></div>
       </header>
       <div className="admin-content">{children}</div>

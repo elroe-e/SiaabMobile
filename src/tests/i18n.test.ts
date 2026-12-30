@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { amharic } from '../i18n/am'
 import { translate } from '../i18n'
 import { parseLanguage } from '../i18n/language'
 
 // Text that is intentionally shown as-is in every language (names, symbols, toggle labels).
-const keepAsIs = new Set(['siaabmobile home', 'siaab', 'mobile', 'EN', 'Switch to English', 'ወደ አማርኛ ቀይር (Switch to Amharic)', '+251 … / @username / email', '@Siaabmobiles', 'Close', 'Menu'])
+const keepAsIs = new Set(['Siaab Tech home', 'siaab', 'tech', 'EN', 'Switch to English', 'ወደ አማርኛ ቀይር (Switch to Amharic)', '+251 … / @username / email', '@Siaabmobiles', 'Close'])
 
 describe('Amharic translations', () => {
   it('translates known text, keeps English otherwise, and leaves English mode alone', () => {
@@ -23,7 +23,7 @@ describe('Amharic translations', () => {
 
   it('has an Amharic entry for every text the storefront wraps in t()', () => {
     const missing = new Set<string>()
-    for (const file of ['src/App.tsx', 'src/components/Storefront.tsx']) {
+    for (const file of ['src/App.tsx', 'src/components/Storefront.tsx', 'src/components/HeroCarousel.tsx', ...readdirSync('src/shop').filter((name) => name.endsWith('.tsx')).map((name) => `src/shop/${name}`)]) {
       const source = readFileSync(file, 'utf8')
       for (const match of source.matchAll(/\bt\("((?:[^"\\]|\\.)*)"\)/g)) {
         const text = JSON.parse(`"${match[1]}"`) as string

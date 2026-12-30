@@ -2,6 +2,9 @@
 
 import { useSearchParams } from 'next/navigation'
 import { fullPhoneName } from '../../../src/lib/format'
+import { categories, hasSpecs } from '../../../src/lib/categories'
+import type { Category } from '../../../src/types'
+import { CategoryField, MemoryFields, configurationText } from './category-field'
 import { preparePhoto } from './photo-tools'
 import { CreateInventoryModal } from './create-modal'
 import { SpecFields, editedMeta, formToSpecs, specsChanged, specsToForm } from './spec-fields'
@@ -9,8 +12,8 @@ import { ArrowLeft, ArrowRight, Camera, CircleDollarSign, PackagePlus, Pencil, R
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 type Role = 'owner' | 'staff'
-type RelatedModel = { name: string; slug: string; specs_reviewed?: boolean; brands: { name: string } | { name: string }[] | null }
-type ModelRow = { id: string; name: string; slug: string; status: string; expected_date: string | null; expected_price_range: string | null; tagline: string; specs: Record<string, unknown>; spec_meta: Record<string, unknown>; specs_reviewed: boolean; brands: { name: string } | { name: string }[] | null }
+type RelatedModel = { name: string; slug: string; category: Category; specs_reviewed?: boolean; brands: { name: string } | { name: string }[] | null }
+type ModelRow = { id: string; name: string; slug: string; category: Category; status: string; expected_date: string | null; expected_price_range: string | null; tagline: string; specs: Record<string, unknown>; spec_meta: Record<string, unknown>; specs_reviewed: boolean; brands: { name: string } | { name: string }[] | null }
 type VariantRow = { id: string; model_id: string; ram_gb: number; storage_gb: number; color_name: string; price: number; cost_price?: number | null; stock_count: number; low_stock_threshold: number; is_published: boolean; phone_models: RelatedModel | RelatedModel[] | null }
 type UsedRow = { id: string; model_id: string; ram_gb: number; storage_gb: number; color_name: string; grade: string; battery_health_pct: number | null; accessories: string; warranty_months: number; price: number; cost_price?: number | null; imei?: string | null; notes_internal?: string; status: string; is_published: boolean; reserved_until: string | null; sold_at: string | null; phone_models: RelatedModel | RelatedModel[] | null }
 type Data = { models: ModelRow[]; variants: VariantRow[]; used: UsedRow[] }
@@ -19,11 +22,13 @@ const emptyData: Data = { models: [], variants: [], used: [] }
 const money = (value: number) => new Intl.NumberFormat('en-ET', { style: 'currency', currency: 'ETB', maximumFractionDigits: 0 }).format(Number(value))
 const rel = (row: VariantRow | UsedRow) => Array.isArray(row.phone_models) ? row.phone_models[0] ?? null : row.phone_models
 const brandName = (brand: ModelRow['brands'] | RelatedModel['brands']) => Array.isArray(brand) ? brand[0]?.name ?? '' : brand?.name ?? ''
+const categoryLabel = (key: Category | undefined) => categories.find((item) => item.key === key)?.label ?? 'Phones'
 
 export function InventoryManager({ role }: { role: Role }) {
   const searchParams = useSearchParams()
   const [data, setData] = useState<Data>(emptyData)
   const [filter, setFilter] = useState<'all' | 'new' | 'used' | 'upcoming'>('all')
+  const [category, setCategory] = useState<Category | ''>('')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -48,20 +53,20 @@ export function InventoryManager({ role }: { role: Role }) {
   const visibleVariants = useMemo(() => data.variants.filter((row) => {
     const model = rel(row)
     const text = `${model?.name ?? ''} ${brandName(model?.brands ?? null)} ${row.color_name}`.toLowerCase()
-    return !search || text.includes(search.toLowerCase())
-  }), [data.variants, search])
+    return (!category || model?.category === category) && (!search || text.includes(search.toLowerCase()))
+  }), [data.variants, category, search])
   const visibleUsed = useMemo(() => data.used.filter((row) => {
     const model = rel(row)
     const text = `${model?.name ?? ''} ${brandName(model?.brands ?? null)} ${row.color_name} ${row.grade}`.toLowerCase()
-    return !search || text.includes(search.toLowerCase())
-  }), [data.used, search])
+    return (!category || model?.category === category) && (!search || text.includes(search.toLowerCase()))
+  }), [data.used, category, search])
   const visibleModels = useMemo(() => data.models.filter((row) => {
     const text = `${row.name} ${brandName(row.brands)}`.toLowerCase()
-    return (!search || text.includes(search.toLowerCase())) && row.status === 'upcoming'
-  }), [data.models, search])
+    return (!category || row.category === category) && (!search || text.includes(search.toLowerCase())) && row.status === 'upcoming'
+  }), [data.models, category, search])
 
   const askSell = async (item: VariantRow | UsedRow, kind: 'new' | 'used') => {
-    const price = window.prompt(`Sale price per phone in ETB for ${rel(item)?.name ?? 'this phone'}:`, String(item.price))
+    const price = window.prompt(`Sale price each in ETB for ${rel(item)?.name ?? 'this product'}:`, String(item.price))
     if (!price) return
     const quantity = kind === 'new' ? Number(window.prompt('Quantity sold:', '1')) : 1
     if (!Number.isInteger(quantity) || quantity < 1) return
@@ -110,31 +115,32 @@ export function InventoryManager({ role }: { role: Role }) {
   }
 
   return <section>
-    <div className="admin-page-heading"><div><h2>Inventory</h2><p>Manage new phones, used units and upcoming models</p></div><button className="button button-primary" onClick={() => setAdding(true)}><PackagePlus size={16} /> Add inventory</button></div>
+    <div className="admin-page-heading"><div><h2>Inventory</h2><p>Manage new and used products, their categories and upcoming models</p></div><button className="button button-primary" onClick={() => setAdding(true)}><PackagePlus size={16} /> Add inventory</button></div>
     {error && <div className="admin-error" role="alert">{error}</div>}
     {notice && <div className="admin-success" role="status">{notice}</div>}
     <div className="admin-card">
       <div className="admin-toolbar">
         <div className="admin-toolbar-left"><div className="admin-tabs" role="tablist" aria-label="Inventory type">
-          {(['all', 'new', 'used', 'upcoming'] as const).map((value) => <button key={value} className={filter === value ? 'active' : ''} role="tab" aria-selected={filter === value} onClick={() => setFilter(value)}>{value === 'all' ? 'All items' : value === 'new' ? 'New phones' : value === 'used' ? 'Used phones' : 'Upcoming'}</button>)}
+          {(['all', 'new', 'used', 'upcoming'] as const).map((value) => <button key={value} className={filter === value ? 'active' : ''} role="tab" aria-selected={filter === value} onClick={() => setFilter(value)}>{value === 'all' ? 'All items' : value === 'new' ? 'New' : value === 'used' ? 'Used' : 'Upcoming'}</button>)}
         </div></div>
         <div className="admin-toolbar-right">
-          <label className="input-icon-wrap admin-search-wrap"><Search size={16} /><input className="admin-input admin-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search phones…" aria-label="Search inventory" /></label>
+          <select className="admin-select" value={category} onChange={(event) => setCategory(event.target.value as Category | '')} aria-label="Category"><option value="">All categories</option>{categories.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select>
+          <label className="input-icon-wrap admin-search-wrap"><Search size={16} /><input className="admin-input admin-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search products…" aria-label="Search inventory" /></label>
           <button className="admin-icon-button" type="button" onClick={() => void refresh()} aria-label="Refresh inventory"><RefreshCw size={16} /></button>
         </div>
       </div>
       {loading ? <div className="admin-empty">Loading inventory…</div> : <>
-        {(filter === 'all' || filter === 'new') && <InventoryTable title="New phones" count={visibleVariants.length}>
-          <thead><tr><th>Model</th><th>Configuration</th><th>Price</th><th>Stock</th><th>Visibility</th><th>Actions</th></tr></thead>
-          <tbody>{visibleVariants.map((row) => <tr key={row.id}><td><strong>{brandName(rel(row)?.brands ?? null)} {rel(row)?.name}</strong><small>{rel(row)?.slug}</small></td><td>{row.ram_gb}GB / {row.storage_gb}GB · {row.color_name}</td><td>{money(row.price)}{role === 'owner' && row.cost_price != null && <small>Bought for {money(row.cost_price)}</small>}</td><td><span className={`admin-badge ${row.stock_count === 0 ? 'red' : row.stock_count <= row.low_stock_threshold ? 'amber' : 'green'}`}>{row.stock_count} in stock</span></td><td><span className={`admin-badge ${row.is_published ? 'green' : 'gray'}`}>{row.is_published ? 'Published' : 'Draft'}</span></td><td><div className="admin-table-actions"><button className="admin-icon-button" title="Edit phone details and specifications" onClick={() => setEditing({ type: 'variant', item: row })}><Pencil size={16} /></button><button className="admin-icon-button" title="Add model photos" onClick={() => setPhotoTarget({ id: row.model_id, kind: 'model', label: rel(row)?.name ?? 'Model' })}><Camera size={16} /></button><button className="admin-icon-button" title="Record sale" onClick={() => void askSell(row, 'new')}><CircleDollarSign size={16} /></button>{role === 'owner' && <button className="admin-icon-button danger" title="Delete variant" onClick={() => void deleteItem(row.id, 'variant', rel(row)?.name ?? 'variant')}><Trash2 size={16} /></button>}</div></td></tr>)}</tbody>
+        {(filter === 'all' || filter === 'new') && <InventoryTable title="New products" count={visibleVariants.length}>
+          <thead><tr><th>Product</th><th>Category</th><th>Configuration</th><th>Price</th><th>Stock</th><th>Visibility</th><th>Actions</th></tr></thead>
+          <tbody>{visibleVariants.map((row) => <tr key={row.id}><td><strong>{brandName(rel(row)?.brands ?? null)} {rel(row)?.name}</strong><small>{rel(row)?.slug}</small></td><td>{categoryLabel(rel(row)?.category)}</td><td>{configurationText(row)}</td><td>{money(row.price)}{role === 'owner' && row.cost_price != null && <small>Bought for {money(row.cost_price)}</small>}</td><td><span className={`admin-badge ${row.stock_count === 0 ? 'red' : row.stock_count <= row.low_stock_threshold ? 'amber' : 'green'}`}>{row.stock_count} in stock</span></td><td><span className={`admin-badge ${row.is_published ? 'green' : 'gray'}`}>{row.is_published ? 'Published' : 'Draft'}</span></td><td><div className="admin-table-actions"><button className="admin-icon-button" title="Edit details, category and specifications" onClick={() => setEditing({ type: 'variant', item: row })}><Pencil size={16} /></button><button className="admin-icon-button" title="Add model photos" onClick={() => setPhotoTarget({ id: row.model_id, kind: 'model', label: rel(row)?.name ?? 'Model' })}><Camera size={16} /></button><button className="admin-icon-button" title="Record sale" onClick={() => void askSell(row, 'new')}><CircleDollarSign size={16} /></button>{role === 'owner' && <button className="admin-icon-button danger" title="Delete variant" onClick={() => void deleteItem(row.id, 'variant', rel(row)?.name ?? 'variant')}><Trash2 size={16} /></button>}</div></td></tr>)}</tbody>
         </InventoryTable>}
-        {(filter === 'all' || filter === 'used') && <InventoryTable title="Used phones" count={visibleUsed.length}>
-          <thead><tr><th>Model</th><th>Condition</th><th>Price</th><th>Stock state</th><th>Visibility</th><th>Actions</th></tr></thead>
-          <tbody>{visibleUsed.map((row) => <tr key={row.id}><td><strong>{brandName(rel(row)?.brands ?? null)} {rel(row)?.name}</strong><small>{row.ram_gb}GB / {row.storage_gb}GB · {row.color_name}</small></td><td>Grade {row.grade}{row.battery_health_pct ? ` · ${row.battery_health_pct}% battery` : ''}</td><td>{money(row.price)}{role === 'owner' && row.cost_price != null && <small>Bought for {money(row.cost_price)}</small>}</td><td><span className={`admin-badge ${row.status === 'sold' ? 'gray' : row.status === 'reserved' ? 'amber' : row.status === 'hidden' ? 'red' : 'green'}`}>{row.status === 'reserved' && row.reserved_until ? `Reserved until ${new Date(row.reserved_until).toLocaleDateString()}` : row.status}</span></td><td><span className={`admin-badge ${row.is_published ? 'green' : 'gray'}`}>{row.is_published ? 'Published' : 'Draft'}</span></td><td><div className="admin-table-actions"><button className="admin-icon-button" title="Edit phone details and specifications" onClick={() => setEditing({ type: 'unit', item: row })}><Pencil size={16} /></button><button className="admin-icon-button" title="Add unit photos" onClick={() => setPhotoTarget({ id: row.id, kind: 'unit', label: rel(row)?.name ?? 'Used phone' })}><Camera size={16} /></button>{row.status === 'available' || row.status === 'reserved' ? <><button className="admin-icon-button" title="Reserve" onClick={() => void reserve(row)}><Smartphone size={16} /></button><button className="admin-icon-button" title="Record sale" onClick={() => void askSell(row, 'used')}><CircleDollarSign size={16} /></button></> : null}{role === 'owner' && <button className="admin-icon-button danger" title="Delete used unit" onClick={() => void deleteItem(row.id, 'unit', rel(row)?.name ?? 'used unit')}><Trash2 size={16} /></button>}</div></td></tr>)}</tbody>
+        {(filter === 'all' || filter === 'used') && <InventoryTable title="Used products" count={visibleUsed.length}>
+          <thead><tr><th>Product</th><th>Category</th><th>Condition</th><th>Price</th><th>Stock state</th><th>Visibility</th><th>Actions</th></tr></thead>
+          <tbody>{visibleUsed.map((row) => <tr key={row.id}><td><strong>{brandName(rel(row)?.brands ?? null)} {rel(row)?.name}</strong><small>{configurationText(row)}</small></td><td>{categoryLabel(rel(row)?.category)}</td><td>Grade {row.grade}{row.battery_health_pct ? ` · ${row.battery_health_pct}% battery` : ''}</td><td>{money(row.price)}{role === 'owner' && row.cost_price != null && <small>Bought for {money(row.cost_price)}</small>}</td><td><span className={`admin-badge ${row.status === 'sold' ? 'gray' : row.status === 'reserved' ? 'amber' : row.status === 'hidden' ? 'red' : 'green'}`}>{row.status === 'reserved' && row.reserved_until ? `Reserved until ${new Date(row.reserved_until).toLocaleDateString()}` : row.status}</span></td><td><span className={`admin-badge ${row.is_published ? 'green' : 'gray'}`}>{row.is_published ? 'Published' : 'Draft'}</span></td><td><div className="admin-table-actions"><button className="admin-icon-button" title="Edit details, category and specifications" onClick={() => setEditing({ type: 'unit', item: row })}><Pencil size={16} /></button><button className="admin-icon-button" title="Add unit photos" onClick={() => setPhotoTarget({ id: row.id, kind: 'unit', label: rel(row)?.name ?? 'Used phone' })}><Camera size={16} /></button>{row.status === 'available' || row.status === 'reserved' ? <><button className="admin-icon-button" title="Reserve" onClick={() => void reserve(row)}><Smartphone size={16} /></button><button className="admin-icon-button" title="Record sale" onClick={() => void askSell(row, 'used')}><CircleDollarSign size={16} /></button></> : null}{role === 'owner' && <button className="admin-icon-button danger" title="Delete used unit" onClick={() => void deleteItem(row.id, 'unit', rel(row)?.name ?? 'used unit')}><Trash2 size={16} /></button>}</div></td></tr>)}</tbody>
         </InventoryTable>}
         {(filter === 'all' || filter === 'upcoming') && <InventoryTable title="Upcoming models" count={visibleModels.length}>
-          <thead><tr><th>Model</th><th>Expected date / price</th><th>Specifications</th><th>Visibility</th><th>Actions</th></tr></thead>
-          <tbody>{visibleModels.map((row) => <tr key={row.id}><td><strong>{fullPhoneName(brandName(row.brands), row.name)}</strong><small>{row.slug}</small></td><td>{row.expected_date ?? 'Not set'}<small>{row.expected_price_range ?? 'Price to be announced'}</small></td><td><span className={`admin-badge ${row.specs_reviewed ? 'green' : 'amber'}`}>{row.specs_reviewed ? 'Reviewed' : 'Needs review'}</span></td><td><span className="admin-badge green">Upcoming</span></td><td><div className="admin-table-actions"><button className="admin-icon-button" title="Edit upcoming details and specifications" onClick={() => setEditing({ type: 'model', item: row })}><Pencil size={16} /></button><button className="admin-icon-button" title="Add model photos" onClick={() => setPhotoTarget({ id: row.id, kind: 'model', label: row.name })}><Camera size={16} /></button>{role === 'owner' && <button className="admin-icon-button danger" title="Delete model" onClick={() => void deleteItem(row.id, 'model', row.name)}><Trash2 size={16} /></button>}</div></td></tr>)}</tbody>
+          <thead><tr><th>Product</th><th>Category</th><th>Expected date / price</th><th>Specifications</th><th>Visibility</th><th>Actions</th></tr></thead>
+          <tbody>{visibleModels.map((row) => <tr key={row.id}><td><strong>{fullPhoneName(brandName(row.brands), row.name)}</strong><small>{row.slug}</small></td><td>{categoryLabel(row.category)}</td><td>{row.expected_date ?? 'Not set'}<small>{row.expected_price_range ?? 'Price to be announced'}</small></td><td><span className={`admin-badge ${row.specs_reviewed ? 'green' : 'amber'}`}>{row.specs_reviewed ? 'Reviewed' : 'Needs review'}</span></td><td><span className="admin-badge green">Upcoming</span></td><td><div className="admin-table-actions"><button className="admin-icon-button" title="Edit upcoming details, category and specifications" onClick={() => setEditing({ type: 'model', item: row })}><Pencil size={16} /></button><button className="admin-icon-button" title="Add model photos" onClick={() => setPhotoTarget({ id: row.id, kind: 'model', label: row.name })}><Camera size={16} /></button>{role === 'owner' && <button className="admin-icon-button danger" title="Delete model" onClick={() => void deleteItem(row.id, 'model', row.name)}><Trash2 size={16} /></button>}</div></td></tr>)}</tbody>
         </InventoryTable>}
       </>}
     </div>
@@ -161,12 +167,13 @@ function UpdateInventoryModal({ role, target, models, onClose, onSave }: {
   const unit = target.type === 'unit' ? item as UsedRow : null
   const model = target.type === 'model' ? item as ModelRow : models.find((row) => row.id === (variant ?? unit)?.model_id) ?? null
   const originalSpecs = model?.specs ?? {}
+  const [category, setCategory] = useState<Category>(model?.category ?? rel((variant ?? unit)!)?.category ?? 'phones')
   const [modelName, setModelName] = useState(model?.name ?? '')
   const [specForm, setSpecForm] = useState(() => specsToForm(originalSpecs))
   const [reviewed, setReviewed] = useState(model?.specs_reviewed ?? false)
   const [colorName, setColorName] = useState(/^unspecified$/i.test(variant?.color_name ?? unit?.color_name ?? '') ? '' : variant?.color_name ?? unit?.color_name ?? '')
-  const [ramGb, setRamGb] = useState(String(variant?.ram_gb ?? unit?.ram_gb ?? ''))
-  const [storageGb, setStorageGb] = useState(String(variant?.storage_gb ?? unit?.storage_gb ?? ''))
+  const [ramGb, setRamGb] = useState(String((variant ?? unit)?.ram_gb || ''))
+  const [storageGb, setStorageGb] = useState(String((variant ?? unit)?.storage_gb || ''))
   const [stockCount, setStockCount] = useState(String(variant?.stock_count ?? ''))
   const [price, setPrice] = useState(String(variant?.price ?? unit?.price ?? ''))
   const [threshold, setThreshold] = useState(String(variant?.low_stock_threshold ?? ''))
@@ -183,10 +190,12 @@ function UpdateInventoryModal({ role, target, models, onClose, onSave }: {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  const noun = category === 'phones' ? 'phone' : 'product'
+
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
-    if ((variant || unit) && published && !reviewed) { setError('Tick “These specifications look right” before publishing this phone.'); return }
+    if ((variant || unit) && published && !reviewed) { setError(`Tick “These ${hasSpecs(category) ? 'specifications' : 'details'} look right” before publishing this ${noun}.`); return }
     const bodies: Record<string, unknown>[] = []
     if (model) {
       const converted = formToSpecs(specForm, originalSpecs)
@@ -196,6 +205,7 @@ function UpdateInventoryModal({ role, target, models, onClose, onSave }: {
       if (!name) { setError('Enter the model name.'); return }
       const modelBody: Record<string, unknown> = {
         ...(name !== model.name ? { name } : {}),
+        ...(category !== model.category ? { category } : {}),
         ...(changed ? { specs: converted.specs, specMeta: editedMeta(originalSpecs, converted.specs, model.spec_meta ?? {}) } : {}),
         ...(reviewed && !model.specs_reviewed ? { specsReviewed: true } : {}),
         ...(target.type === 'model' ? { expectedDate, expectedPriceRange } : {}),
@@ -211,18 +221,18 @@ function UpdateInventoryModal({ role, target, models, onClose, onSave }: {
   }
 
   const brand = model ? brandName(model.brands) : brandName(rel((variant ?? unit)!)?.brands ?? null)
-  const name = `${fullPhoneName(brand, model?.name ?? rel((variant ?? unit)!)?.name ?? 'Phone')}${variant ? ' · new phone' : unit ? ' · used phone' : ' · upcoming'}`
+  const name = `${fullPhoneName(brand, model?.name ?? rel((variant ?? unit)!)?.name ?? 'Product')}${variant ? ` · new ${noun}` : unit ? ` · used ${noun}` : ' · upcoming'}`
   return <div className="admin-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
     <section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="edit-inventory-title">
       <header className="admin-modal-header"><div><h2 id="edit-inventory-title">Edit inventory</h2><p>{name}</p></div><button className="admin-icon-button" type="button" onClick={onClose} aria-label="Close">×</button></header>
       <form onSubmit={(event) => void submit(event)}>
         <div className="admin-form-grid">
-          <h3 className="admin-form-heading full">Phone details</h3>
-          {model && <label className="admin-label full">Model name<input required maxLength={120} value={modelName} onChange={(event) => setModelName(event.target.value)} placeholder="Galaxy S25 Ultra" /><small className="admin-inline-note">Brand: {brand || 'not set'}. A new name changes the phone’s web address, so links shared earlier stop working. It changes the name for every colour and storage of this phone.</small></label>}
+          <h3 className="admin-form-heading full">{category === 'phones' ? 'Phone' : 'Product'} details</h3>
+          {model && <label className="admin-label full">Model name<input required maxLength={120} value={modelName} onChange={(event) => setModelName(event.target.value)} placeholder="Galaxy S25 Ultra" /><small className="admin-inline-note">Brand: {brand || 'not set'}. A new name changes the {noun}’s web address, so links shared earlier stop working. It changes the name for every colour and storage of this {noun}.</small></label>}
+          {model && <CategoryField value={category} onChange={setCategory} note={category === model.category ? `Where customers find it. The category belongs to every colour and storage of this ${noun}.` : 'This moves the product, with every colour and storage, to the new category. Links shared earlier still open it.'} />}
           {(variant || unit) && <>
             <label className="admin-label full">Colour<input maxLength={50} value={colorName} onChange={(event) => setColorName(event.target.value)} placeholder="Black" /><small className="admin-inline-note">Customers see the colour but cannot choose it.</small></label>
-            <label className="admin-label">RAM (GB)<input type="number" min="1" max="24" required value={ramGb} onChange={(event) => setRamGb(event.target.value)} /></label>
-            <label className="admin-label">Storage (GB)<input type="number" min="1" max="2048" required value={storageGb} onChange={(event) => setStorageGb(event.target.value)} /></label>
+            <MemoryFields category={category} ramGb={ramGb} storageGb={storageGb} onRam={setRamGb} onStorage={setStorageGb} />
             <label className="admin-label">Price (ETB)<input type="number" min="1" step="0.01" required value={price} onChange={(event) => setPrice(event.target.value)} /></label>
           </>}
           {variant && <>
@@ -246,13 +256,13 @@ function UpdateInventoryModal({ role, target, models, onClose, onSave }: {
             <label className="admin-label">Expected price range<input value={expectedPriceRange} onChange={(event) => setExpectedPriceRange(event.target.value)} /></label>
           </>}
           {model ? <>
-            <p className="admin-inline-note full">The specifications below belong to the phone model, so a change shows on every colour and storage of it.</p>
-            <SpecFields value={specForm} onChange={setSpecForm} />
+            {hasSpecs(category) && <><p className="admin-inline-note full">The specifications below belong to the {noun} model, so a change shows on every colour and storage of it.</p>
+            <SpecFields value={specForm} onChange={setSpecForm} /></>}
             {model.specs_reviewed
-              ? <p className="admin-inline-note full">These specifications are confirmed. Your changes keep them confirmed.</p>
-              : <label className="admin-check full"><input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} /> These specifications look right.</label>}
+              ? hasSpecs(category) && <p className="admin-inline-note full">These specifications are confirmed. Your changes keep them confirmed.</p>
+              : <label className="admin-check full"><input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} /> These {hasSpecs(category) ? 'specifications' : 'details'} look right.</label>}
           </> : <p className="admin-inline-note full">The specifications for this phone could not be loaded. Refresh the page and try again.</p>}
-          {(variant || unit) && <label className="admin-check full"><input type="checkbox" checked={published} onChange={(event) => setPublished(event.target.checked)} /> {variant ? 'Publish this variant' : 'Publish this used phone'}</label>}
+          {(variant || unit) && <label className="admin-check full"><input type="checkbox" checked={published} onChange={(event) => setPublished(event.target.checked)} /> {variant ? 'Publish this variant' : `Publish this used ${noun}`}</label>}
         </div>
         {error && <div className="admin-error" role="alert">{error}</div>}
         <div className="admin-form-actions"><button className="button button-outline button-small" type="button" onClick={onClose}>Cancel</button><button className="button button-primary button-small" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button></div>

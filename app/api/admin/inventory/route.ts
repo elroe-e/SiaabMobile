@@ -2,12 +2,15 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireAdmin } from '../../../../src/lib/auth/session'
 import { colorHex, splitColors } from '../../../../src/lib/colors'
+import { categories, categoryKeys, needsMemory } from '../../../../src/lib/categories'
 import { modelSlug } from '../../../../src/lib/format'
+import type { Category } from '../../../../src/types'
 
 const commonSchema = z.object({
   brand: z.string().trim().min(1).max(80),
   model: z.string().trim().min(1).max(120),
   slug: z.string().trim().min(1).max(160).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  category: z.enum(categoryKeys).default('phones'),
   tagline: z.string().trim().max(240).default(''),
   status: z.enum(['available', 'upcoming', 'discontinued']).default('available'),
   expectedDate: z.string().max(80).optional(),
@@ -19,8 +22,8 @@ const commonSchema = z.object({
 })
 
 const variantSchema = z.object({
-  ramGb: z.number().int().min(1).max(24),
-  storageGb: z.number().int().min(1).max(2048),
+  ramGb: z.number().int().min(0).max(256),
+  storageGb: z.number().int().min(0).max(16384),
   colorName: z.string().trim().min(1).max(50),
   colorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#777777'),
   price: z.number().positive(),
@@ -31,8 +34,8 @@ const variantSchema = z.object({
 })
 
 const unitSchema = z.object({
-  ramGb: z.number().int().min(1).max(24),
-  storageGb: z.number().int().min(1).max(2048),
+  ramGb: z.number().int().min(0).max(256),
+  storageGb: z.number().int().min(0).max(16384),
   colorName: z.string().trim().min(1).max(50),
   grade: z.enum(['A', 'B', 'C']),
   batteryHealthPct: z.number().int().min(1).max(100).optional(),
@@ -50,6 +53,9 @@ const requestSchema = commonSchema.extend({
   unit: unitSchema.optional(),
 }).strict()
 
+const memoryNeeded = 'Enter the RAM and storage. Only wearables, games and accessories can go without.'
+const lacksMemory = (category: Category, size: { ramGb?: number | undefined; storageGb?: number | undefined }) => needsMemory(category) && (size.ramGb === 0 || size.storageGb === 0)
+
 export async function GET(request: Request) {
   try {
     const { db, profile } = await requireAdmin()
@@ -57,9 +63,9 @@ export async function GET(request: Request) {
     const type = url.searchParams.get('type') ?? 'all'
     const owner = profile.role === 'owner'
     const [models, variants, used, ownerUnits, variantCosts] = await Promise.all([
-      db.from('phone_models').select('id,brand_id,name,slug,status,expected_date,expected_price_range,tagline,specs,spec_meta,specs_reviewed,created_at,brands(name)').order('updated_at', { ascending: false }),
-      type === 'used' ? Promise.resolve({ data: [], error: null }) : db.from('variants').select('id,model_id,ram_gb,storage_gb,color_name,color_hex,price,old_price,stock_count,low_stock_threshold,is_published,created_at,phone_models(name,slug,specs_reviewed,brands(name))').is('hidden_at', null).order('created_at', { ascending: false }),
-      type === 'new' ? Promise.resolve({ data: [], error: null }) : db.from('used_units').select('id,model_id,ram_gb,storage_gb,color_name,grade,battery_health_pct,accessories,warranty_months,price,status,is_published,reserved_until,sold_at,created_at,phone_models(name,slug,specs_reviewed,brands(name))').is('hidden_at', null).order('created_at', { ascending: false }),
+      db.from('phone_models').select('id,brand_id,name,slug,category,status,expected_date,expected_price_range,tagline,specs,spec_meta,specs_reviewed,created_at,brands(name)').order('updated_at', { ascending: false }),
+      type === 'used' ? Promise.resolve({ data: [], error: null }) : db.from('variants').select('id,model_id,ram_gb,storage_gb,color_name,color_hex,price,old_price,stock_count,low_stock_threshold,is_published,created_at,phone_models(name,slug,category,specs_reviewed,brands(name))').is('hidden_at', null).order('created_at', { ascending: false }),
+      type === 'new' ? Promise.resolve({ data: [], error: null }) : db.from('used_units').select('id,model_id,ram_gb,storage_gb,color_name,grade,battery_health_pct,accessories,warranty_months,price,status,is_published,reserved_until,sold_at,created_at,phone_models(name,slug,category,specs_reviewed,brands(name))').is('hidden_at', null).order('created_at', { ascending: false }),
       type === 'new' || !owner ? Promise.resolve({ data: [], error: null }) : db.from('admin_used_units').select('id,cost_price,imei,notes_internal'),
       type === 'used' || !owner ? Promise.resolve({ data: [], error: null }) : db.from('admin_variant_costs').select('id,cost_price'),
     ])
@@ -84,6 +90,8 @@ export async function POST(request: Request) {
   if (input.kind === 'new' && !input.variant) return NextResponse.json({ error: 'Enter a new-phone variant.' }, { status: 400 })
   if (input.kind === 'used' && !input.unit) return NextResponse.json({ error: 'Enter used-unit details.' }, { status: 400 })
   if (input.status === 'upcoming' && !input.expectedDate) return NextResponse.json({ error: 'Add an expected date for an upcoming model.' }, { status: 400 })
+  const memory = input.kind === 'new' ? input.variant : input.kind === 'used' ? input.unit : undefined
+  if (memory && lacksMemory(input.category, memory)) return NextResponse.json({ error: memoryNeeded }, { status: 400 })
   const colors = input.kind === 'new' && input.variant ? splitColors(input.variant.colorName) : []
   if (input.kind === 'new' && colors.length === 0) return NextResponse.json({ error: 'Enter at least one colour.' }, { status: 400 })
   try {
@@ -107,9 +115,19 @@ export async function POST(request: Request) {
 
     // Adding another colour or storage to a phone that already exists only needs new variants.
     if (input.kind === 'new') {
-      const { data: existing, error: lookupError } = await db.from('phone_models').select('id,specs_reviewed').eq('slug', input.slug).maybeSingle()
+      const { data: existing, error: lookupError } = await db.from('phone_models').select('id,category,specs_reviewed').eq('slug', input.slug).maybeSingle()
       if (lookupError) return NextResponse.json({ error: lookupError.message }, { status: 500 })
       if (existing) {
+        const saved = categories.find((item) => item.key === existing.category)
+        if (saved && saved.key !== input.category) {
+          const [listedVariants, listedUnits] = await Promise.all((['variants', 'used_units'] as const).map((table) => db.from(table).select('id').eq('model_id', existing.id).is('hidden_at', null)))
+          const listError = listedVariants?.error ?? listedUnits?.error
+          if (listError) return NextResponse.json({ error: listError.message }, { status: 500 })
+          if (listedVariants?.data?.length || listedUnits?.data?.length) return NextResponse.json({ error: `This product is already saved under ${saved.label}. Choose ${saved.label} here, or change its category with Edit.` }, { status: 400 })
+          // Nothing of it is left in the inventory list to edit, so the category chosen now counts.
+          const { error: moveError } = await db.from('phone_models').update({ category: input.category }).eq('id', existing.id)
+          if (moveError) return NextResponse.json({ error: moveError.message }, { status: 400 })
+        }
         if (input.isPublished && !existing.specs_reviewed) return NextResponse.json({ error: 'Confirm model specifications before publishing.' }, { status: 400 })
         // A colour/RAM/storage that was hidden after being sold comes back with the new price and quantity instead of failing as a duplicate.
         const { data: same, error: sameError } = await db.from('variants').select('id,color_name,hidden_at').eq('model_id', existing.id).eq('ram_gb', input.variant!.ramGb).eq('storage_gb', input.variant!.storageGb)
@@ -129,7 +147,7 @@ export async function POST(request: Request) {
 
     const { data: id, error } = await db.rpc('create_inventory', {
       p_model: {
-        brand: input.brand, name: input.model, slug: input.slug, tagline: '',
+        brand: input.brand, name: input.model, slug: input.slug, category: input.category, tagline: '',
         status: input.status, expectedDate: input.expectedDate ?? null, expectedPriceRange: input.expectedPriceRange ?? null,
         specs: input.specs, specMeta: input.specMeta, specsReviewed: input.specsReviewed,
         published: input.isPublished,
@@ -157,9 +175,9 @@ export async function POST(request: Request) {
 }
 
 const updateSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('variant'), id: z.string().uuid(), ramGb: z.number().int().min(1).max(24).optional(), storageGb: z.number().int().min(1).max(2048).optional(), colorName: z.string().trim().min(1).max(50).optional(), confirmSpecs: z.boolean().optional(), stockCount: z.number().int().min(0).optional(), price: z.number().positive().optional(), lowStockThreshold: z.number().int().min(0).optional(), isPublished: z.boolean().optional(), costPrice: z.number().nonnegative().nullable().optional() }).strict(),
-  z.object({ type: z.literal('unit'), id: z.string().uuid(), ramGb: z.number().int().min(1).max(24).optional(), storageGb: z.number().int().min(1).max(2048).optional(), colorName: z.string().trim().min(1).max(50).optional(), grade: z.enum(['A', 'B', 'C']).optional(), batteryHealthPct: z.number().int().min(1).max(100).nullable().optional(), confirmSpecs: z.boolean().optional(), price: z.number().positive().optional(), isPublished: z.boolean().optional(), accessories: z.string().max(200).optional(), warrantyMonths: z.number().int().min(0).max(120).optional(), costPrice: z.number().nonnegative().nullable().optional(), imei: z.string().regex(/^\d{14,16}$/).nullable().optional(), notesInternal: z.string().max(2000).optional() }).strict(),
-  z.object({ type: z.literal('model'), id: z.string().uuid(), name: z.string().trim().min(1).max(120).optional(), tagline: z.string().max(240).optional(), expectedDate: z.string().max(80).optional(), expectedPriceRange: z.string().max(80).optional(), specs: z.record(z.string(), z.unknown()).optional(), specMeta: z.record(z.string(), z.unknown()).optional(), specsReviewed: z.boolean().optional() }).strict(),
+  z.object({ type: z.literal('variant'), id: z.string().uuid(), ramGb: z.number().int().min(0).max(256).optional(), storageGb: z.number().int().min(0).max(16384).optional(), colorName: z.string().trim().min(1).max(50).optional(), confirmSpecs: z.boolean().optional(), stockCount: z.number().int().min(0).optional(), price: z.number().positive().optional(), lowStockThreshold: z.number().int().min(0).optional(), isPublished: z.boolean().optional(), costPrice: z.number().nonnegative().nullable().optional() }).strict(),
+  z.object({ type: z.literal('unit'), id: z.string().uuid(), ramGb: z.number().int().min(0).max(256).optional(), storageGb: z.number().int().min(0).max(16384).optional(), colorName: z.string().trim().min(1).max(50).optional(), grade: z.enum(['A', 'B', 'C']).optional(), batteryHealthPct: z.number().int().min(1).max(100).nullable().optional(), confirmSpecs: z.boolean().optional(), price: z.number().positive().optional(), isPublished: z.boolean().optional(), accessories: z.string().max(200).optional(), warrantyMonths: z.number().int().min(0).max(120).optional(), costPrice: z.number().nonnegative().nullable().optional(), imei: z.string().regex(/^\d{14,16}$/).nullable().optional(), notesInternal: z.string().max(2000).optional() }).strict(),
+  z.object({ type: z.literal('model'), id: z.string().uuid(), name: z.string().trim().min(1).max(120).optional(), category: z.enum(categoryKeys).optional(), tagline: z.string().max(240).optional(), expectedDate: z.string().max(80).optional(), expectedPriceRange: z.string().max(80).optional(), specs: z.record(z.string(), z.unknown()).optional(), specMeta: z.record(z.string(), z.unknown()).optional(), specsReviewed: z.boolean().optional() }).strict(),
 ])
 
 const deleteSchema = z.object({ type: z.enum(['model', 'variant', 'unit']), id: z.string().uuid() }).strict()
@@ -186,6 +204,12 @@ export async function PATCH(request: Request) {
     if (input.type === 'variant' && profile.role !== 'owner' && input.costPrice !== undefined) {
       return NextResponse.json({ error: 'Only the owner can change the bought-for price.' }, { status: 403 })
     }
+    if (input.type !== 'model' && (input.ramGb === 0 || input.storageGb === 0)) {
+      const { data: row, error: rowError } = await db.from(input.type === 'variant' ? 'variants' : 'used_units').select('phone_models(category)').eq('id', input.id).maybeSingle()
+      if (rowError) return NextResponse.json({ error: rowError.message }, { status: 500 })
+      const model = Array.isArray(row?.phone_models) ? row.phone_models[0] : row?.phone_models
+      if (lacksMemory((model?.category ?? 'phones') as Category, input)) return NextResponse.json({ error: memoryNeeded }, { status: 400 })
+    }
     let error: { message: string } | null
     if (input.type === 'variant') {
       const values = { ...(input.stockCount !== undefined ? { stock_count: input.stockCount } : {}), ...(input.price !== undefined ? { price: input.price } : {}), ...(input.lowStockThreshold !== undefined ? { low_stock_threshold: input.lowStockThreshold } : {}), ...(input.isPublished !== undefined ? { is_published: input.isPublished } : {}), ...(input.colorName !== undefined ? { color_name: input.colorName, color_hex: colorHex(input.colorName) } : {}), ...(input.ramGb !== undefined ? { ram_gb: input.ramGb } : {}), ...(input.storageGb !== undefined ? { storage_gb: input.storageGb } : {}), ...(input.costPrice !== undefined ? { cost_price: input.costPrice } : {}) }
@@ -207,7 +231,7 @@ export async function PATCH(request: Request) {
       if (Object.keys(values).length) ({ error } = await db.from('used_units').update(values).eq('id', input.id))
       else error = null
     } else {
-      const values = { ...(input.tagline !== undefined ? { tagline: input.tagline } : {}), ...(input.expectedDate !== undefined ? { expected_date: input.expectedDate } : {}), ...(input.expectedPriceRange !== undefined ? { expected_price_range: input.expectedPriceRange } : {}), ...(input.specs !== undefined ? { specs: input.specs } : {}), ...(input.specMeta !== undefined ? { spec_meta: input.specMeta } : {}), ...(input.specsReviewed !== undefined ? { specs_reviewed: input.specsReviewed } : {}) }
+      const values = { ...(input.category !== undefined ? { category: input.category } : {}), ...(input.tagline !== undefined ? { tagline: input.tagline } : {}), ...(input.expectedDate !== undefined ? { expected_date: input.expectedDate } : {}), ...(input.expectedPriceRange !== undefined ? { expected_price_range: input.expectedPriceRange } : {}), ...(input.specs !== undefined ? { specs: input.specs } : {}), ...(input.specMeta !== undefined ? { spec_meta: input.specMeta } : {}), ...(input.specsReviewed !== undefined ? { specs_reviewed: input.specsReviewed } : {}) }
       // The shop hides every colour and storage of a phone whose specifications are not confirmed, so a confirmation is never taken back here.
       if (input.specsReviewed === false) {
         const { data: current, error: lookupError } = await db.from('phone_models').select('specs_reviewed').eq('id', input.id).maybeSingle()

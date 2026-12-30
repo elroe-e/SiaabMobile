@@ -21,8 +21,8 @@ describe('dark theme build step', () => {
   it('adds scoped dark rules for the storefront stylesheet only, never for the admin', async () => {
     const css = '.card { background: #fff; color: #647086; border: 1px solid #e4e8ef; } .brand { background: #155eef; }'
     const store = await postcss([plugin()]).process(css, { from: resolve('src/index.css') })
-    expect(store.css).toContain('html[data-theme="dark"]:not(:has(.admin-root)) .card')
-    expect(store.css).not.toContain('html[data-theme="dark"]:not(:has(.admin-root)) .brand')
+    expect(store.css).toContain('html[data-theme="dark"]:not([data-admin]) .card')
+    expect(store.css).not.toContain('html[data-theme="dark"]:not([data-admin]) .brand')
     const admin = await postcss([plugin()]).process(css, { from: resolve('app/admin/admin.css') })
     expect(admin.css).toBe(css)
   })

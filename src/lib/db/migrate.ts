@@ -266,6 +266,89 @@ const MIGRATIONS = [
       end;
       $fn$;`,
   },
+  // Staff choose which part of the shop a product belongs to. Everything saved before this is a phone.
+  // Laptops hold more memory than phones, and a case or a controller has none: 0 means "does not apply".
+  {
+    version: '007_product_category',
+    sql: `alter table public.phone_models add column category text not null default 'phones'
+        check (category in ('phones', 'tablets', 'laptops', 'wearables', 'games', 'phone-accessories', 'computer-accessories'));
+
+      alter table public.variants drop constraint variants_ram_gb_check, drop constraint variants_storage_gb_check,
+        add constraint variants_ram_gb_check check (ram_gb between 0 and 256), add constraint variants_storage_gb_check check (storage_gb between 0 and 16384);
+      alter table public.used_units drop constraint used_units_ram_gb_check, drop constraint used_units_storage_gb_check,
+        add constraint used_units_ram_gb_check check (ram_gb between 0 and 256), add constraint used_units_storage_gb_check check (storage_gb between 0 and 16384);
+
+      create or replace view public.public_models with (security_barrier = true) as
+      select m.id, b.name as brand, b.slug as brand_slug, m.name, m.slug, m.status, m.expected_date, m.expected_price_range, m.tagline,
+             m.hero_image_path, m.specs, m.specs_reviewed, m.created_at, m.updated_at, m.category
+      from public.phone_models m join public.brands b on b.id = m.brand_id
+      where m.status in ('available', 'upcoming') and m.specs_reviewed = true;
+
+      create or replace function public.create_inventory(p_model jsonb, p_kind text, p_variant jsonb default null, p_unit jsonb default null)
+      returns jsonb language plpgsql security definer set search_path = '' as $fn$
+      declare
+        new_brand_id uuid;
+        new_model_id uuid;
+        new_unit_id uuid;
+      begin
+        if not public.is_staff_or_owner() then raise exception 'Not authorized'; end if;
+        if p_kind not in ('new', 'used', 'upcoming') then raise exception 'Invalid inventory type'; end if;
+        if coalesce(p_model ->> 'brand', '') = '' or coalesce(p_model ->> 'name', '') = '' then raise exception 'Brand and model are required'; end if;
+        if coalesce(p_model ->> 'slug', '') = '' then raise exception 'Model slug is required'; end if;
+        if coalesce((p_model ->> 'published')::boolean, false) and not coalesce((p_model ->> 'specsReviewed')::boolean, false) then
+          raise exception 'Confirm model specifications before publishing';
+        end if;
+
+        select b.id into new_brand_id from public.brands b where b.name = p_model ->> 'brand';
+        if new_brand_id is null then
+          insert into public.brands(name, slug)
+          values (p_model ->> 'brand', trim(both '-' from regexp_replace(lower(p_model ->> 'brand'), '[^a-z0-9]+', '-', 'g')))
+          on conflict (name) do update set name = excluded.name
+          returning id into new_brand_id;
+        end if;
+
+        insert into public.phone_models(brand_id, name, slug, category, status, expected_date, expected_price_range, tagline, specs, spec_meta, specs_reviewed, created_by)
+        values (
+          new_brand_id, p_model ->> 'name', p_model ->> 'slug', coalesce(p_model ->> 'category', 'phones'),
+          case when p_kind = 'upcoming' then 'upcoming'::public.model_status else (p_model ->> 'status')::public.model_status end,
+          nullif(p_model ->> 'expectedDate', ''), nullif(p_model ->> 'expectedPriceRange', ''), coalesce(p_model ->> 'tagline', ''),
+          coalesce(p_model -> 'specs', '{}'::jsonb), coalesce(p_model -> 'specMeta', '{}'::jsonb),
+          coalesce((p_model ->> 'specsReviewed')::boolean, false), public.current_actor()
+        )
+        returning id into new_model_id;
+
+        if p_kind = 'new' then
+          if p_variant is null then raise exception 'New-phone variant details are required'; end if;
+          insert into public.variants(model_id, ram_gb, storage_gb, color_name, color_hex, price, old_price, cost_price, stock_count, low_stock_threshold, is_published)
+          values (
+            new_model_id, (p_variant ->> 'ramGb')::integer, (p_variant ->> 'storageGb')::integer,
+            p_variant ->> 'colorName', coalesce(p_variant ->> 'colorHex', '#777777'),
+            (p_variant ->> 'price')::numeric, nullif(p_variant ->> 'oldPrice', '')::numeric, nullif(p_variant ->> 'costPrice', '')::numeric,
+            (p_variant ->> 'stockCount')::integer, coalesce((p_variant ->> 'lowStockThreshold')::integer, 2),
+            coalesce((p_model ->> 'published')::boolean, false)
+          );
+        elsif p_kind = 'used' then
+          if p_unit is null then raise exception 'Used-unit details are required'; end if;
+          insert into public.used_units(model_id, ram_gb, storage_gb, color_name, grade, battery_health_pct, accessories, warranty_months, price, cost_price, imei, notes_internal, is_published, created_by)
+          values (
+            new_model_id, (p_unit ->> 'ramGb')::integer, (p_unit ->> 'storageGb')::integer, p_unit ->> 'colorName',
+            (p_unit ->> 'grade')::public.unit_grade, nullif(p_unit ->> 'batteryHealthPct', '')::integer,
+            coalesce(p_unit ->> 'accessories', 'Phone only'), coalesce((p_unit ->> 'warrantyMonths')::integer, 0),
+            (p_unit ->> 'price')::numeric, nullif(p_unit ->> 'costPrice', '')::numeric,
+            nullif(p_unit ->> 'imei', ''), coalesce(p_unit ->> 'notesInternal', ''),
+            coalesce((p_model ->> 'published')::boolean, false), public.current_actor()
+          ) returning id into new_unit_id;
+        end if;
+        return jsonb_build_object('modelId', new_model_id, 'unitId', new_unit_id);
+      end;
+      $fn$;`,
+  },
+  // The shop is now called Siaab Tech. A name the owner typed in Settings stays.
+  {
+    version: '008_siaab_tech',
+    sql: `alter table public.shop_settings alter column name set default 'Siaab Tech';
+      update public.shop_settings set name = 'Siaab Tech' where name = 'Siaab Mobile';`,
+  },
 ]
 const LOCK_ID = 727_001
 

@@ -8,7 +8,7 @@ export const createWhatsAppUrl = (message: string, number = shop.whatsapp[0]) =>
 }
 
 export const phoneOrderMessage = (model: string, storage: string, price: string, link: string, storeName = shop.name) =>
-  `Hello ${storeName}, I’m interested in:\n${model} | ${storage} | ${price}\nLink: ${link}`
+  `Hello ${storeName}, I’m interested in:\n${[model, storage, price].filter(Boolean).join(' | ')}\nLink: ${link}`
 
 export const tradeInMessage = (phone: string, storage: string, answers: TradeInAnswers, result: TradeInEstimate, storeName = shop.name) => {
   const resultText = result.eligible ? `${result.min?.toLocaleString()}–${result.max?.toLocaleString()} ETB (estimate)` : 'Not eligible until unlocked'

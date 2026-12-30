@@ -1,7 +1,14 @@
 export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock'
 export type SpecMode = 'simple' | 'advanced'
+export type Category = 'phones' | 'tablets' | 'laptops' | 'wearables' | 'games' | 'phone-accessories' | 'computer-accessories'
 export interface StorageOption { gb: number; price: number }
 export interface Phone {
+  /** Left out means a phone. */
+  category?: Category
+  /** Replaces the storage and memory line for products without them, such as "Wireless earbuds". */
+  configuration?: string
+  /** A made-up product, shown only on the test copy. */
+  example?: boolean
   id: string
   slug: string
   brand: string

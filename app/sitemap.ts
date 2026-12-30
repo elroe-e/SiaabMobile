@@ -1,3 +1,4 @@
+import { filledCategories, productPath } from '../src/lib/categories'
 import type { MetadataRoute } from 'next'
 import { shop } from '../src/data/shop'
 import { getPublicCatalog } from '../src/lib/db/public-catalog'
@@ -13,6 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try { catalog = await getPublicCatalog() } catch (error) { console.error('Could not load dynamic sitemap catalog.', error) }
   return [
     ...pages.map((page) => ({ url: `${baseUrl}${page}`, lastModified: new Date() })),
-    ...catalog.map((phone) => ({ url: `${baseUrl}/phones/${phone.slug}`, lastModified: Number.isNaN(Date.parse(phone.createdAt)) ? new Date() : new Date(phone.createdAt) })),
+    ...filledCategories(catalog).filter((item) => item.key !== 'phones').map((item) => ({ url: `${baseUrl}/${item.key}`, lastModified: new Date() })),
+    ...catalog.map((phone) => ({ url: `${baseUrl}${productPath(phone)}`, lastModified: Number.isNaN(Date.parse(phone.createdAt)) ? new Date() : new Date(phone.createdAt) })),
   ]
 }

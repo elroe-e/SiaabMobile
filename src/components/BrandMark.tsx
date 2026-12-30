@@ -1,4 +1,4 @@
-/** The Siaab Mobile logo mark: a phone with signal bars and two signal waves on a navy tile. */
+/** The Siaab Tech logo mark: a phone with signal bars and two signal waves on a navy tile. */
 export function BrandMark({ size = 34, className = 'brand-mark' }: { size?: number; className?: string }) {
   return <svg className={className} width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
     <rect width="100" height="100" rx="22" fill="#12367f" />

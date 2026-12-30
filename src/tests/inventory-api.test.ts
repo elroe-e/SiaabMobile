@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const state = { role: 'owner' as 'owner' | 'staff', existing: null as Record<string, unknown> | null, knownBrand: null as { name: string } | null, brandQueries: [] as string[], inserted: [] as Record<string, unknown>[][], rpcCalls: [] as Record<string, unknown>[], updates: [] as [string, Record<string, unknown>][], updateError: null as { message: string } | null }
+const state = { role: 'owner' as 'owner' | 'staff', existing: null as Record<string, unknown> | null, listed: [] as { id: string }[], knownBrand: null as { name: string } | null, brandQueries: [] as string[], inserted: [] as Record<string, unknown>[][], rpcCalls: [] as Record<string, unknown>[], updates: [] as [string, Record<string, unknown>][], updateError: null as { message: string } | null }
 
 vi.mock('../lib/auth/session', () => ({
   requireAdmin: async () => ({
@@ -11,7 +11,7 @@ vi.mock('../lib/auth/session', () => ({
         select: () => ({
           eq: () => {
             // Single-row lookups use maybeSingle(); the hidden-variant check awaits a list after more eq() filters.
-            const chain = { eq: () => chain, maybeSingle: async () => ({ data: table === 'variants' ? { model_id: 'model-9' } : state.existing, error: null }), then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }) }
+            const chain = { eq: () => chain, is: () => ({ then: (resolve: (value: unknown) => void) => resolve({ data: state.listed, error: null }) }), maybeSingle: async () => ({ data: table === 'variants' ? { model_id: 'model-9' } : state.existing, error: null }), then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }) }
             return chain
           },
           ilike: (_column: string, pattern: string) => { state.brandQueries.push(pattern); return { limit: () => ({ maybeSingle: async () => ({ data: state.knownBrand, error: null }) }) } },
@@ -33,7 +33,7 @@ const base = {
   variant: { ramGb: 12, storageGb: 256, colorName: 'Black, Blue', price: 99000, stockCount: 2 },
 }
 
-beforeEach(() => { state.role = 'owner'; state.knownBrand = null; state.brandQueries = []; state.existing = null; state.inserted = []; state.rpcCalls = []; state.updates = []; state.updateError = null })
+beforeEach(() => { state.role = 'owner'; state.knownBrand = null; state.brandQueries = []; state.existing = null; state.listed = []; state.inserted = []; state.rpcCalls = []; state.updates = []; state.updateError = null })
 
 describe('create inventory API', () => {
   it('creates the model with the first colour and adds the other colours as extra variants', async () => {
@@ -175,5 +175,43 @@ describe('stale add-phone forms', () => {
     const response = await POST(request({ ...base, variant: { ...base.variant, colorName: 'Black', oldPrice: '' } }))
     expect(response.status).toBe(201)
     expect(state.rpcCalls[0]).toMatchObject({ p_variant: { oldPrice: null } })
+  })
+})
+
+describe('product category in the inventory API', () => {
+  const accessory = { ...base, category: 'phone-accessories', slug: 'anker-power-bank', variant: { ...base.variant, ramGb: 0, storageGb: 0 } }
+
+  it('saves the chosen category, and a request without one as a phone', async () => {
+    expect((await POST(request(base))).status).toBe(201)
+    expect((await POST(request(accessory))).status).toBe(201)
+    expect(state.rpcCalls.map((call) => (call.p_model as { category: string }).category)).toEqual(['phones', 'phone-accessories'])
+  })
+
+  it('refuses an unknown category and a phone without RAM or storage', async () => {
+    expect((await POST(request({ ...base, category: 'furniture' }))).status).toBe(400)
+    const response = await POST(request({ ...accessory, category: 'phones' }))
+    expect(response.status).toBe(400)
+    expect((await response.json()).error).toMatch(/RAM and storage/)
+    expect(state.rpcCalls).toHaveLength(0)
+  })
+
+  it('does not add stock to a product saved under another category', async () => {
+    state.existing = { id: 'old-model', specs_reviewed: true, category: 'tablets' }
+    state.listed = [{ id: 'v1' }]
+    const response = await POST(request(base))
+    expect(response.status).toBe(400)
+    expect((await response.json()).error).toMatch(/already saved under Tablets/)
+    expect(state.inserted).toHaveLength(0)
+  })
+
+  it('takes the new category when nothing of the product is left in the inventory', async () => {
+    state.existing = { id: 'old-model', specs_reviewed: true, category: 'tablets' }
+    expect((await POST(request(base))).status).toBe(201)
+    expect(state.updates).toEqual([['phone_models', { category: 'phones' }]])
+  })
+
+  it('moves a product to another category', async () => {
+    expect((await PATCH(patchRequest({ type: 'model', id: '7b1f6f0e-0f5e-4c1c-9a43-0d6d2f1c2a11', category: 'laptops' }))).status).toBe(200)
+    expect(state.updates).toEqual([['phone_models', { category: 'laptops' }]])
   })
 })

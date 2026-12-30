@@ -8,7 +8,7 @@
  * Saturated colours (brand blue, WhatsApp green) and already-dark areas are kept.
  * The design tokens and any hand-tuned dark rules live in src/index.css itself.
  */
-const DARK = 'html[data-theme="dark"]:not(:has(.admin-root))'
+const DARK = 'html[data-theme="dark"]:not([data-admin])'
 const COLOR = /#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi
 
 function parse(token) {

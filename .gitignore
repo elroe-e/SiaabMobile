@@ -34,3 +34,4 @@ coverage
 
 # Downloaded Wikipedia pages for the spec library
 .cache
+dist-preview
